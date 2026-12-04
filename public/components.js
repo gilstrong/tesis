@@ -1841,6 +1841,7 @@ if (document.readyState === 'loading') {
                 background: #ffffff;
                 color: #1e293b;
                 border: 1px solid rgba(148, 163, 184, 0.3);
+                border-left: 4px solid #2563eb;
                 border-radius: 14px;
                 padding: 1rem 1.15rem 0.95rem;
                 box-shadow: 0 16px 34px -10px rgba(15, 23, 42, 0.22);
@@ -1851,7 +1852,14 @@ if (document.readyState === 'loading') {
                 background: #1e293b;
                 color: #f8fafc;
                 border-color: rgba(148, 163, 184, 0.24);
+                border-left-color: #60a5fa;
                 box-shadow: 0 18px 36px -10px rgba(0, 0, 0, 0.55);
+            }
+            .sg-pdf-card.is-done {
+                border-left-color: #10b981;
+            }
+            .sg-pdf-card.is-error {
+                border-left-color: #ef4444;
             }
             .sg-pdf-card--inline {
                 box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.12);
@@ -1874,31 +1882,31 @@ if (document.readyState === 'loading') {
                 position: relative;
                 width: 50px;
                 height: 50px;
-                border: 4px solid #f1f5f9;
-                border-top-color: #a29bfe;
+                border: 4px solid #e2e8f0;
+                border-top-color: #2563eb;
                 border-radius: 50%;
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 animation: sgLoaderSpin 1s linear infinite;
-                transition: border-color 0.25s ease;
+                transition: border-color 0.35s ease;
                 flex-shrink: 0;
             }
             html.dark .sg-pdf-card .loader {
                 border-color: #334155;
-                border-top-color: #a29bfe;
+                border-top-color: #60a5fa;
             }
             .sg-pdf-card .loader-check {
                 width: 24px;
                 height: 24px;
-                color: #2ed573;
+                color: #10b981;
                 opacity: 0;
-                transform: rotate(180deg) scale(0.7);
-                transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.25s ease;
+                transform: rotate(180deg) scale(0.65);
+                transition: transform 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease;
             }
             .sg-pdf-card.is-done .loader {
                 animation: none;
-                border: 4px solid #2ed573;
+                border: 4px solid #10b981;
             }
             .sg-pdf-card.is-done .loader-check {
                 opacity: 1;
@@ -1938,12 +1946,12 @@ if (document.readyState === 'loading') {
                 height: 16px;
                 z-index: 5;
                 pointer-events: none;
-                color: #341f97;
-                filter: drop-shadow(0 2px 5px rgba(52, 31, 151, 0.35));
-                transition: left 0.22s ease-out, top 0.35s ease;
+                color: #1e40af;
+                filter: drop-shadow(0 2px 5px rgba(37, 99, 235, 0.35));
+                transition: left 0.25s ease-out, top 0.55s ease;
             }
             html.dark .sg-mouse {
-                color: #c4b5fd;
+                color: #93c5fd;
             }
             .sg-mouse::before {
                 content: "";
@@ -1953,25 +1961,22 @@ if (document.readyState === 'loading') {
                 width: 34px;
                 height: 34px;
                 border-radius: 50%;
-                border: 2px solid #222f3e;
+                border: 2px solid #10b981;
                 opacity: 0;
                 transform: scale(0);
-            }
-            html.dark .sg-mouse::before {
-                border-color: #94a3b8;
             }
             .sg-pdf-card.is-done .sg-mouse {
                 top: -32px;
                 left: 52%;
             }
             .sg-pdf-card.is-done .sg-mouse::before {
-                animation: sgMouseCircle 0.55s ease-out forwards;
+                animation: sgMouseCircle 1.1s ease-out forwards;
             }
             .sg-pdf-card .loading-bar {
                 width: 100%;
-                height: 28px;
-                background: #dfe6e9;
-                border-radius: 5px;
+                height: 24px;
+                background: #e2e8f0;
+                border-radius: 999px;
                 overflow: hidden;
                 position: relative;
             }
@@ -1981,21 +1986,16 @@ if (document.readyState === 'loading') {
             .sg-pdf-card .progress-bar {
                 width: 0%;
                 height: 100%;
-                background: #a29bfe;
-                border-radius: 5px;
-                border: 0 solid #0abde3;
-                transition: width 0.2s ease-out, border-width 0.18s ease;
-            }
-            .sg-pdf-card.is-active .progress-bar {
-                border: 3px solid #0abde3;
+                background: linear-gradient(90deg, #2563eb 0%, #4f46e5 55%, #0ea5e9 100%);
+                border-radius: 999px;
+                border: none;
+                transition: width 0.22s ease-out, background 0.35s ease;
             }
             .sg-pdf-card.is-done .progress-bar {
-                border: 0 solid #0abde3;
-                background: #a29bfe;
+                background: linear-gradient(90deg, #10b981 0%, #059669 100%);
             }
             .sg-pdf-card.is-error .progress-bar {
-                border: 0 solid #ef4444;
-                background: #ef4444;
+                background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%);
             }
             .sg-pdf-card .status {
                 margin-top: 10px;
@@ -2014,17 +2014,17 @@ if (document.readyState === 'loading') {
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
-                transition: opacity 0.2s ease, transform 0.25s ease;
+                transition: opacity 0.25s ease, transform 0.35s ease;
             }
             html.dark .sg-pdf-card .state {
                 color: #e2e8f0;
             }
             .sg-pdf-card.is-done .state {
-                color: #16a34a;
-                animation: sgStateIn 0.35s ease forwards;
+                color: #059669;
+                animation: sgStateIn 0.55s ease forwards;
             }
             html.dark .sg-pdf-card.is-done .state {
-                color: #4ade80;
+                color: #34d399;
             }
             .sg-pdf-card.is-error .state {
                 color: #dc2626;
@@ -2040,17 +2040,17 @@ if (document.readyState === 'loading') {
                 font-weight: 800;
                 letter-spacing: 1pt;
                 font-variant-numeric: tabular-nums;
-                color: #1e293b;
+                color: #2563eb;
                 flex-shrink: 0;
             }
             html.dark .sg-pdf-card .percentage {
-                color: #f8fafc;
+                color: #60a5fa;
             }
             .sg-pdf-card.is-done .percentage {
-                color: #16a34a;
+                color: #059669;
             }
             html.dark .sg-pdf-card.is-done .percentage {
-                color: #4ade80;
+                color: #34d399;
             }
             .sg-pdf-card.is-error .percentage {
                 color: #dc2626;
@@ -2199,7 +2199,7 @@ if (document.readyState === 'loading') {
                 hideTimer = setTimeout(() => {
                     overlayEl.classList.remove('is-visible');
                     resolve();
-                }, 700);
+                }, 2000);
             });
         },
 

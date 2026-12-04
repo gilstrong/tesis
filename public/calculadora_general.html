@@ -2683,7 +2683,7 @@
 
       if (!_PDFQ.cancelar && totalCola > 0) {
         pdfq_setProgresoUI(100, '¡Análisis completado (100%)!', 'done');
-        await new Promise(function (r) { setTimeout(r, 450); });
+        await new Promise(function (r) { setTimeout(r, 1500); });
       }
 
       _PDFQ.procesando = false;

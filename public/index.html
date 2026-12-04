@@ -1107,7 +1107,7 @@
       pdfCompletarProgreso();
       pdfActualizarContadores(totalPaginas, paginasColor, paginasBN, true);
       document.getElementById('pdfResults').classList.remove('hidden');
-      await new Promise(function(r) { setTimeout(r, 450); });
+      await new Promise(function(r) { setTimeout(r, 1500); });
 
     } catch (err) {
       console.error('[AnalizadorPDF]', err);

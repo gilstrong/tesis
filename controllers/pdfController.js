@@ -519,7 +519,8 @@ const generarPDF = async (req, res) => {
                     page-break-inside: avoid;
                 }
                 .firma-sello .bloque { text-align: center; flex: 1; }
-                .firma-sello img { max-height: 86px; max-width: 170px; object-fit: contain; display: block; margin: 0 auto 6px auto; }
+                .firma-sello img { max-height: 90px; max-width: 210px; object-fit: contain; display: block; margin: 0 auto 6px auto; }
+                .firma-sello img.sello-img { max-height: 155px; max-width: 185px; }
                 .firma-sello .linea { border-top: 1px solid #64748b; margin-top: 4px; padding-top: 4px; font-size: 11px; color: #64748b; }
                 .footer { margin-top: 32px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 14px; }
             </style>
@@ -578,7 +579,7 @@ const generarPDF = async (req, res) => {
                     <div class="linea">Firma Autorizada</div>
                 </div>
                 <div class="bloque">
-                    ${selloSrc ? `<img src="${selloSrc}" alt="Sello de la empresa"/>` : ''}
+                    ${selloSrc ? `<img class="sello-img" src="${selloSrc}" alt="Sello de la empresa"/>` : ''}
                     <div class="linea">Sello de la Empresa</div>
                 </div>
             </div>

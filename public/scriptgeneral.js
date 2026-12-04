@@ -3555,7 +3555,8 @@ async function imprimirFactura(idFactura) {
         .footer { clear: both; margin-top: 60px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 20px; }
         .firma-sello { clear: both; display: flex; justify-content: space-between; align-items: flex-end; margin-top: 60px; padding-top: 30px; border-top: 1px solid #e2e8f0; gap: 40px; }
         .firma-sello .bloque { text-align: center; flex: 1; }
-        .firma-sello img { max-height: 90px; max-width: 180px; object-fit: contain; display: block; margin: 0 auto 6px auto; }
+        .firma-sello img { max-height: 90px; max-width: 210px; object-fit: contain; display: block; margin: 0 auto 6px auto; }
+        .firma-sello img.sello-img { max-height: 155px; max-width: 185px; }
         .firma-sello .linea { border-top: 1px solid #64748b; margin-top: 4px; padding-top: 4px; font-size: 11px; color: #64748b; }
         @media print { .firma-sello { page-break-inside: avoid; } }
       </style>
@@ -3596,7 +3597,7 @@ async function imprimirFactura(idFactura) {
           <div class="linea">Firma Autorizada</div>
         </div>
         <div class="bloque">
-          ${selloDataUrl ? `<img src="${selloDataUrl}" alt="Sello de la empresa">` : ''}
+          ${selloDataUrl ? `<img class="sello-img" src="${selloDataUrl}" alt="Sello de la empresa">` : ''}
           <div class="linea">Sello de la Empresa</div>
         </div>
       </div>
