@@ -96,6 +96,80 @@ logoBase64Cache = loadPublicAssetBase64('logo.webp', 'image/webp');
 firmaBase64Cache = loadPublicAssetBase64('firma.png', 'image/png');
 selloBase64Cache = loadPublicAssetBase64('sello.png', 'image/png');
 
+const PUBLIC_DIR = path.resolve(__dirname, '../public');
+const PUBLIC_MIME_MAP = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.svg': 'image/svg+xml'
+};
+const KNOWN_PUBLIC_IMAGES = (() => {
+    try {
+        return new Set(
+            fs.readdirSync(PUBLIC_DIR).filter(name => PUBLIC_MIME_MAP[path.extname(name).toLowerCase()])
+        );
+    } catch (_) {
+        return new Set();
+    }
+})();
+const inlineAssetCache = new Map();
+let cachedIconsStyleTag = null;
+
+function getPublicAssetDataUri(fileName) {
+    const cleanName = path.basename(String(fileName || '').split('?')[0].split('#')[0]);
+    if (!KNOWN_PUBLIC_IMAGES.has(cleanName)) return null;
+    if (inlineAssetCache.has(cleanName)) return inlineAssetCache.get(cleanName);
+
+    const ext = path.extname(cleanName).toLowerCase();
+    const mime = PUBLIC_MIME_MAP[ext];
+    const fullPath = path.join(PUBLIC_DIR, cleanName);
+    try {
+        const uri = `data:${mime};base64,${fs.readFileSync(fullPath).toString('base64')}`;
+        inlineAssetCache.set(cleanName, uri);
+        return uri;
+    } catch (_) {
+        inlineAssetCache.set(cleanName, null);
+        return null;
+    }
+}
+
+function getIconsInlineStyleTag() {
+    if (cachedIconsStyleTag !== null) return cachedIconsStyleTag;
+    try {
+        const cssPath = path.join(PUBLIC_DIR, 'icons.css');
+        if (!fs.existsSync(cssPath)) {
+            cachedIconsStyleTag = '';
+            return cachedIconsStyleTag;
+        }
+        let cssText = fs.readFileSync(cssPath, 'utf8');
+        const fontPath = path.join(PUBLIC_DIR, 'fonts', 'tabler-icons.core.woff2');
+        if (fs.existsSync(fontPath)) {
+            const fontUri = `data:font/woff2;base64,${fs.readFileSync(fontPath).toString('base64')}`;
+            cssText = cssText.replace(/url\(["']?\/?fonts\/tabler-icons\.core\.woff2["']?\)/g, `url("${fontUri}")`);
+        }
+        cachedIconsStyleTag = `<style>${cssText}</style>`;
+    } catch (_) {
+        cachedIconsStyleTag = '';
+    }
+    return cachedIconsStyleTag;
+}
+
+function inlineLocalPublicAssets(html) {
+    if (typeof html !== 'string' || !html) return html;
+    let out = html.replace(/<link\b[^>]*href=["'](?:https?:\/\/[^/"']+\/?|\/)?icons\.css(?:\?[^"']*)?["'][^>]*>/gi, () => {
+        return getIconsInlineStyleTag() || '';
+    });
+    out = out.replace(/(\bsrc\s*=\s*)(["'])(?!data:|blob:)([^"']+)\2/gi, (match, attr, quote, rawUrl) => {
+        const cleanUrl = rawUrl.split('?')[0].split('#')[0];
+        const assetName = cleanUrl.split('/').pop();
+        if (!KNOWN_PUBLIC_IMAGES.has(assetName)) return match;
+        const dataUri = getPublicAssetDataUri(assetName);
+        return dataUri ? `${attr}${quote}${dataUri}${quote}` : match;
+    });
+    return out;
+}
+
 /**
  * Analiza un archivo PDF en memoria y devuelve estadísticas de color y blanco/negro.
  */
@@ -393,7 +467,19 @@ const generarPDF = async (req, res) => {
         // MODO 1: HTML DIRECTO
         if (data.html) {
             page = await activeBrowser.newPage();
-            await page.setContent(data.html, { waitUntil: 'networkidle0', timeout: 60000 });
+            const preparedHtml = inlineLocalPublicAssets(data.html);
+            await page.setContent(preparedHtml, { waitUntil: 'domcontentloaded', timeout: 15000 });
+            await page.evaluate(() => Promise.race([
+                Promise.all(
+                    Array.from(document.images || []).map(img =>
+                        img.complete ? Promise.resolve() : new Promise(resolve => {
+                            img.addEventListener('load', resolve, { once: true });
+                            img.addEventListener('error', resolve, { once: true });
+                        })
+                    )
+                ),
+                new Promise(resolve => setTimeout(resolve, 2000))
+            ]));
 
             const pdfBuffer = await page.pdf({
                 printBackground: true,

@@ -349,6 +349,11 @@ app.use((err, req, res, next) => {
 const server = app.listen(port, () => {
     console.log(`[ServiGaco] Servidor activo en http://localhost:${port}`);
     console.log(`[ServiGaco] Frontend servido desde: ${path.join(__dirname, 'public')}`);
+    if (pdfController.initBrowser) {
+        pdfController.initBrowser().catch(err => {
+            console.warn('[ServiGaco] Precalentado de Chromium diferido:', err.message);
+        });
+    }
 });
 
 let isShuttingDown = false;

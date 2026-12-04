@@ -2104,16 +2104,19 @@ if (document.readyState === 'loading') {
             });
 
             simTimer = setInterval(() => {
-                if (currentPercent >= 85) return;
-                const remaining = 85 - currentPercent;
-                const step = Math.max(1, remaining * 0.14);
-                const next = Math.min(85, currentPercent + step);
+                if (currentPercent >= 94) return;
+                const targetCap = currentPercent < 68 ? 68 : 94;
+                const factor = currentPercent < 68 ? 0.14 : 0.055;
+                const step = Math.max(0.5, (targetCap - currentPercent) * factor);
+                const next = Math.min(94, currentPercent + step);
                 const label = next < 25
                     ? 'Enviando datos al generador...'
-                    : 'Renderizando PDF...';
+                    : next < 75
+                        ? 'Renderizando PDF...'
+                        : 'Finalizando documento...';
                 renderValue(next, label);
                 if (typeof onProgress === 'function') onProgress(Math.round(next));
-            }, 140);
+            }, 180);
         },
 
         set(percent, stageText, onProgress) {
@@ -2136,12 +2139,10 @@ if (document.readyState === 'loading') {
             renderValue(100, stageText);
             if (typeof onProgress === 'function') onProgress(100);
 
-            return new Promise((resolve) => {
-                hideTimer = setTimeout(() => {
-                    overlayEl.classList.remove('is-visible');
-                    resolve();
-                }, 650);
-            });
+            hideTimer = setTimeout(() => {
+                overlayEl.classList.remove('is-visible');
+            }, 750);
+            return Promise.resolve();
         },
 
         fail(errorText = 'Error al generar el PDF') {
