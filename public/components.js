@@ -1822,69 +1822,68 @@ if (document.readyState === 'loading') {
         style.textContent = `
             #sg-pdf-progress-overlay {
                 position: fixed;
-                inset: 0;
+                top: 20px;
+                right: 20px;
                 z-index: 120000;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                padding: 1rem;
-                background: rgba(15, 23, 42, 0.36);
-                backdrop-filter: blur(4px);
-                -webkit-backdrop-filter: blur(4px);
+                width: min(340px, calc(100vw - 24px));
                 opacity: 0;
                 pointer-events: none;
-                transition: opacity 0.22s ease;
+                transform: translateX(18px);
+                transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
                 font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
             }
             #sg-pdf-progress-overlay.is-visible {
                 opacity: 1;
-                pointer-events: auto;
+                transform: translateX(0);
             }
             .sg-pdf-card {
                 width: 100%;
-                max-width: 390px;
                 background: #ffffff;
                 color: #0f172a;
-                border: 1px solid rgba(148, 163, 184, 0.28);
-                border-radius: 18px;
-                padding: 1.25rem 1.35rem;
-                box-shadow: 0 22px 45px -12px rgba(15, 23, 42, 0.28);
-                transform: translateY(8px) scale(0.98);
-                transition: transform 0.22s ease;
-            }
-            #sg-pdf-progress-overlay.is-visible .sg-pdf-card {
-                transform: translateY(0) scale(1);
+                border: 1px solid rgba(148, 163, 184, 0.32);
+                border-left: 4px solid #2563eb;
+                border-radius: 14px;
+                padding: 0.85rem 1rem;
+                box-shadow: 0 14px 30px -8px rgba(15, 23, 42, 0.22);
+                pointer-events: auto;
             }
             html.dark .sg-pdf-card {
                 background: #1e293b;
                 color: #f8fafc;
-                border-color: rgba(148, 163, 184, 0.22);
-                box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.55);
+                border-color: rgba(148, 163, 184, 0.24);
+                border-left-color: #60a5fa;
+                box-shadow: 0 16px 34px -8px rgba(0, 0, 0, 0.5);
+            }
+            .sg-pdf-card.is-done {
+                border-left-color: #10b981;
+            }
+            .sg-pdf-card.is-error {
+                border-left-color: #ef4444;
             }
             .sg-pdf-header {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                gap: 0.75rem;
-                margin-bottom: 0.75rem;
+                gap: 0.65rem;
+                margin-bottom: 0.55rem;
             }
             .sg-pdf-title-wrap {
                 display: flex;
                 align-items: center;
-                gap: 0.6rem;
+                gap: 0.55rem;
                 min-width: 0;
             }
             .sg-pdf-icon {
-                width: 36px;
-                height: 36px;
-                border-radius: 10px;
+                width: 30px;
+                height: 30px;
+                border-radius: 8px;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
                 background: rgba(37, 99, 235, 0.12);
                 color: #2563eb;
                 flex-shrink: 0;
-                font-size: 1.15rem;
+                font-size: 1rem;
             }
             html.dark .sg-pdf-icon {
                 background: rgba(96, 165, 250, 0.16);
@@ -1903,24 +1902,24 @@ if (document.readyState === 'loading') {
                 color: #dc2626;
             }
             .sg-pdf-title {
-                font-size: 0.92rem;
+                font-size: 0.84rem;
                 font-weight: 700;
-                line-height: 1.25;
+                line-height: 1.2;
                 margin: 0;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
             .sg-pdf-stage {
-                font-size: 0.76rem;
+                font-size: 0.72rem;
                 color: #64748b;
-                margin: 0.15rem 0 0 0;
+                margin: 0.12rem 0 0 0;
             }
             html.dark .sg-pdf-stage {
                 color: #94a3b8;
             }
             .sg-pdf-percent {
-                font-size: 1.05rem;
+                font-size: 0.92rem;
                 font-weight: 800;
                 font-variant-numeric: tabular-nums;
                 color: #2563eb;
@@ -1940,7 +1939,7 @@ if (document.readyState === 'loading') {
             }
             .sg-pdf-track {
                 width: 100%;
-                height: 10px;
+                height: 7px;
                 border-radius: 999px;
                 background: #e2e8f0;
                 overflow: hidden;
@@ -1980,7 +1979,7 @@ if (document.readyState === 'loading') {
         overlayEl.id = 'sg-pdf-progress-overlay';
         overlayEl.setAttribute('aria-live', 'polite');
         overlayEl.innerHTML = `
-            <div class="sg-pdf-card" role="dialog" aria-modal="true" aria-labelledby="sgPdfProgressTitle">
+            <div class="sg-pdf-card" role="status" aria-labelledby="sgPdfProgressTitle">
                 <div class="sg-pdf-header">
                     <div class="sg-pdf-title-wrap">
                         <span class="sg-pdf-icon" id="sgPdfProgressIcon"><i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i></span>
