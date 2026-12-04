@@ -2048,11 +2048,15 @@ async function imprimirCotizacion() {
   isGeneratingPDF = true;
   const btn = document.getElementById('generarPDF');
   let originalBtnHTML = '';
+  const actualizarBtnProgreso = (pct) => {
+    if (!btn) return;
+    btn.innerHTML = `${window.servigacoIcon('settings')} Generando PDF... ${pct}%`;
+    btn.querySelector('.ti')?.classList.add('text-2xl', 'animate-spin');
+  };
   if (btn) {
     originalBtnHTML = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = `${window.servigacoIcon('settings')} Generando PDF...`;
-    btn.querySelector('.ti').classList.add('text-2xl', 'animate-spin');
+    actualizarBtnProgreso(0);
   }
 
   try {
@@ -2232,22 +2236,33 @@ async function imprimirCotizacion() {
     ventana.print();
   }, 500);
     const filename = `cotizacion-general-${new Date().getTime()}.pdf`;
-    const response = await fetch('/generar-pdf', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ html: html, filename: filename })
-    });
-    if (!response.ok) {
-      const contentType = response.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'El servidor no pudo generar el PDF.');
-      } else {
-        throw new Error(`Error ${response.status}: El endpoint /generar-pdf no existe.\n\n⚠️ Asegúrate de ejecutar 'node server.js'.`);
+    let pdfBlob;
+    if (window.ServigacoPdfProgress) {
+      pdfBlob = await window.ServigacoPdfProgress.fetchPdfConProgreso(
+        '/generar-pdf',
+        { html: html, filename: filename },
+        {
+          title: 'Generando PDF de Cotización...',
+          onProgress: actualizarBtnProgreso
+        }
+      );
+    } else {
+      const response = await fetch('/generar-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ html: html, filename: filename })
+      });
+      if (!response.ok) {
+        const contentType = response.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'El servidor no pudo generar el PDF.');
+        } else {
+          throw new Error(`Error ${response.status}: El endpoint /generar-pdf no existe.\n\n⚠️ Asegúrate de ejecutar 'node server.js'.`);
+        }
       }
+      pdfBlob = await response.blob();
     }
-
-    const pdfBlob = await response.blob();
     const url = window.URL.createObjectURL(pdfBlob);
     const a = document.createElement('a');
     a.style.display = 'none';
@@ -3560,37 +3575,59 @@ async function imprimirFactura(idFactura) {
 
 async function descargarPDFFactura(idFactura) {
   const factura = todasLasFacturas.find(f => f.id === idFactura);
-  if (!factura) return;
+  if (!factura || isGeneratingPDF) return;
 
+  isGeneratingPDF = true;
   const datos = prepararDatosFactura(factura);
   const endpoint = window.location.port === '5500' ? 'http://localhost:3000/generar-pdf' : '/generar-pdf';
   const ncfLimpio = String(datos.ncf || 'Generada').replace(/[^a-zA-Z0-9\-_]/g, '');
+  const payload = {
+    ncf: datos.ncf,
+    fecha: datos.fecha,
+    tituloDocumento: datos.tituloDocumento,
+    condicion: datos.condicion,
+    cliente: datos.cliente,
+    items: datos.items,
+    subtotal: datos.subtotal,
+    descuento: datos.descuento,
+    impuestos: datos.impuestos,
+    total: datos.total
+  };
+
+  const targetOnclick = `descargarPDFFactura('${idFactura}')`;
+  const btnFacturaPdf = Array.from(document.querySelectorAll('button[onclick]'))
+    .find(b => (b.getAttribute('onclick') || '').includes(targetOnclick));
+  const originalBtnHTML = btnFacturaPdf ? btnFacturaPdf.innerHTML : '';
+  const actualizarBtnFactura = (pct) => {
+    if (!btnFacturaPdf) return;
+    btnFacturaPdf.disabled = true;
+    btnFacturaPdf.innerHTML = `${window.servigacoIcon('settings')} ${pct}%`;
+    btnFacturaPdf.querySelector('.ti')?.classList.add('animate-spin');
+  };
 
   try {
-    mostrarNotificacion('⏳ Generando PDF de factura...', 'info');
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ncf: datos.ncf,
-        fecha: datos.fecha,
-        tituloDocumento: datos.tituloDocumento,
-        condicion: datos.condicion,
-        cliente: datos.cliente,
-        items: datos.items,
-        subtotal: datos.subtotal,
-        descuento: datos.descuento,
-        impuestos: datos.impuestos,
-        total: datos.total
-      })
-    });
+    let pdfBlob;
+    if (window.ServigacoPdfProgress) {
+      pdfBlob = await window.ServigacoPdfProgress.fetchPdfConProgreso(endpoint, payload, {
+        title: `Generando Factura ${ncfLimpio}...`,
+        onProgress: actualizarBtnFactura
+      });
+    } else {
+      mostrarNotificacion('⏳ Generando PDF de factura...', 'info');
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
 
-    if (!response.ok) {
-      const errData = await response.json().catch(() => ({}));
-      throw new Error(errData.error || `Error HTTP ${response.status} al generar PDF`);
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || `Error HTTP ${response.status} al generar PDF`);
+      }
+
+      pdfBlob = await response.blob();
     }
 
-    const pdfBlob = await response.blob();
     const url = window.URL.createObjectURL(pdfBlob);
     const a = document.createElement('a');
     a.style.display = 'none';
@@ -3604,6 +3641,12 @@ async function descargarPDFFactura(idFactura) {
   } catch (error) {
     console.error('Error descargando PDF de factura:', error);
     mostrarNotificacion('Error al generar PDF: ' + error.message, 'error');
+  } finally {
+    isGeneratingPDF = false;
+    if (btnFacturaPdf) {
+      btnFacturaPdf.disabled = false;
+      btnFacturaPdf.innerHTML = originalBtnHTML;
+    }
   }
 }
 

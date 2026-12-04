@@ -1712,11 +1712,22 @@ function generarHTMLParaImprimir(datos) {
  * @param {Object} datos - Los datos completos de la cotización.
  * @returns {Promise<Blob>}
  */
-async function getPDFBlob(datos) {
+async function getPDFBlob(datos, options = {}) {
   const filename = nombreArchivoPDF(datos.idCotizacion, datos.colorTapa, datos.tipoEmp);
   const html = generarHTMLParaImprimir(datos); // Reutilizamos la función de generación de HTML
 
   const apiUrl = window.location.port === '5500' ? 'http://localhost:3000/generar-pdf' : '/generar-pdf';
+  if (window.ServigacoPdfProgress) {
+    return await window.ServigacoPdfProgress.fetchPdfConProgreso(
+      apiUrl,
+      { html: html, filename: filename },
+      {
+        title: options.title || `Generando ${filename}...`,
+        onProgress: options.onProgress
+      }
+    );
+  }
+
   const response = await fetch(apiUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1806,14 +1817,20 @@ async function generarPDFDesdeBackend() {
   const btn = document.getElementById('btnDescargarPdf');
   const originalBtnHTML = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = `${window.servigacoIcon('settings')} Generando...`;
-  btn.querySelector('.ti').classList.add('animate-spin');
+  const actualizarTextoBoton = (pct) => {
+    btn.innerHTML = `${window.servigacoIcon('settings')} Generando... ${pct}%`;
+    btn.querySelector('.ti')?.classList.add('animate-spin');
+  };
+  actualizarTextoBoton(0);
   
   try {
     const datos = datosUltimaCotizacion;
     const filename = nombreArchivoPDF(datos.idCotizacion, datos.colorTapa, datos.tipoEmp);
 
-    const pdfBlob = await getPDFBlob(datos);
+    const pdfBlob = await getPDFBlob(datos, {
+      title: 'Generando PDF de Tesis...',
+      onProgress: actualizarTextoBoton
+    });
 
     // Download
     const url = window.URL.createObjectURL(pdfBlob);

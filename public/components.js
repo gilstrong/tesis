@@ -1799,3 +1799,372 @@ if (document.readyState === 'loading') {
 } else {
     initLiquidGlassButtons();
 }
+
+// ============================================
+// 📊 INDICADOR DE PROGRESO PDF (0% - 100%)
+// ============================================
+(function initServigacoPdfProgress() {
+    let overlayEl = null;
+    let fillEl = null;
+    let trackEl = null;
+    let percentEl = null;
+    let titleEl = null;
+    let stageEl = null;
+    let iconEl = null;
+    let simTimer = null;
+    let hideTimer = null;
+    let currentPercent = 0;
+
+    function injectStyles() {
+        if (document.getElementById('sg-pdf-progress-style')) return;
+        const style = document.createElement('style');
+        style.id = 'sg-pdf-progress-style';
+        style.textContent = `
+            #sg-pdf-progress-overlay {
+                position: fixed;
+                inset: 0;
+                z-index: 120000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 1rem;
+                background: rgba(15, 23, 42, 0.36);
+                backdrop-filter: blur(4px);
+                -webkit-backdrop-filter: blur(4px);
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.22s ease;
+                font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+            }
+            #sg-pdf-progress-overlay.is-visible {
+                opacity: 1;
+                pointer-events: auto;
+            }
+            .sg-pdf-card {
+                width: 100%;
+                max-width: 390px;
+                background: #ffffff;
+                color: #0f172a;
+                border: 1px solid rgba(148, 163, 184, 0.28);
+                border-radius: 18px;
+                padding: 1.25rem 1.35rem;
+                box-shadow: 0 22px 45px -12px rgba(15, 23, 42, 0.28);
+                transform: translateY(8px) scale(0.98);
+                transition: transform 0.22s ease;
+            }
+            #sg-pdf-progress-overlay.is-visible .sg-pdf-card {
+                transform: translateY(0) scale(1);
+            }
+            html.dark .sg-pdf-card {
+                background: #1e293b;
+                color: #f8fafc;
+                border-color: rgba(148, 163, 184, 0.22);
+                box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.55);
+            }
+            .sg-pdf-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                margin-bottom: 0.75rem;
+            }
+            .sg-pdf-title-wrap {
+                display: flex;
+                align-items: center;
+                gap: 0.6rem;
+                min-width: 0;
+            }
+            .sg-pdf-icon {
+                width: 36px;
+                height: 36px;
+                border-radius: 10px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                background: rgba(37, 99, 235, 0.12);
+                color: #2563eb;
+                flex-shrink: 0;
+                font-size: 1.15rem;
+            }
+            html.dark .sg-pdf-icon {
+                background: rgba(96, 165, 250, 0.16);
+                color: #60a5fa;
+            }
+            .sg-pdf-card.is-done .sg-pdf-icon {
+                background: rgba(16, 185, 129, 0.14);
+                color: #059669;
+            }
+            html.dark .sg-pdf-card.is-done .sg-pdf-icon {
+                background: rgba(16, 185, 129, 0.2);
+                color: #34d399;
+            }
+            .sg-pdf-card.is-error .sg-pdf-icon {
+                background: rgba(239, 68, 68, 0.14);
+                color: #dc2626;
+            }
+            .sg-pdf-title {
+                font-size: 0.92rem;
+                font-weight: 700;
+                line-height: 1.25;
+                margin: 0;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .sg-pdf-stage {
+                font-size: 0.76rem;
+                color: #64748b;
+                margin: 0.15rem 0 0 0;
+            }
+            html.dark .sg-pdf-stage {
+                color: #94a3b8;
+            }
+            .sg-pdf-percent {
+                font-size: 1.05rem;
+                font-weight: 800;
+                font-variant-numeric: tabular-nums;
+                color: #2563eb;
+                flex-shrink: 0;
+            }
+            html.dark .sg-pdf-percent {
+                color: #60a5fa;
+            }
+            .sg-pdf-card.is-done .sg-pdf-percent {
+                color: #059669;
+            }
+            html.dark .sg-pdf-card.is-done .sg-pdf-percent {
+                color: #34d399;
+            }
+            .sg-pdf-card.is-error .sg-pdf-percent {
+                color: #dc2626;
+            }
+            .sg-pdf-track {
+                width: 100%;
+                height: 10px;
+                border-radius: 999px;
+                background: #e2e8f0;
+                overflow: hidden;
+            }
+            html.dark .sg-pdf-track {
+                background: #334155;
+            }
+            .sg-pdf-fill {
+                width: 0%;
+                height: 100%;
+                border-radius: 999px;
+                background: linear-gradient(90deg, #2563eb 0%, #4f46e5 55%, #0ea5e9 100%);
+                transition: width 0.2s ease-out, background 0.25s ease;
+            }
+            .sg-pdf-card.is-done .sg-pdf-fill {
+                background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+            }
+            .sg-pdf-card.is-error .sg-pdf-fill {
+                background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%);
+            }
+            @keyframes sgPdfSpin {
+                to { transform: rotate(360deg); }
+            }
+            .sg-pdf-spin {
+                display: inline-block;
+                animation: sgPdfSpin 1s linear infinite;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    function ensureElements() {
+        injectStyles();
+        if (overlayEl && document.body.contains(overlayEl)) return;
+
+        overlayEl = document.createElement('div');
+        overlayEl.id = 'sg-pdf-progress-overlay';
+        overlayEl.setAttribute('aria-live', 'polite');
+        overlayEl.innerHTML = `
+            <div class="sg-pdf-card" role="dialog" aria-modal="true" aria-labelledby="sgPdfProgressTitle">
+                <div class="sg-pdf-header">
+                    <div class="sg-pdf-title-wrap">
+                        <span class="sg-pdf-icon" id="sgPdfProgressIcon"><i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i></span>
+                        <div style="min-width: 0;">
+                            <p class="sg-pdf-title" id="sgPdfProgressTitle">Generando PDF...</p>
+                            <p class="sg-pdf-stage" id="sgPdfProgressStage">Preparando documento...</p>
+                        </div>
+                    </div>
+                    <span class="sg-pdf-percent" id="sgPdfProgressPercent">0%</span>
+                </div>
+                <div class="sg-pdf-track" id="sgPdfProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="sg-pdf-fill" id="sgPdfProgressFill"></div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlayEl);
+
+        fillEl = overlayEl.querySelector('#sgPdfProgressFill');
+        trackEl = overlayEl.querySelector('#sgPdfProgressTrack');
+        percentEl = overlayEl.querySelector('#sgPdfProgressPercent');
+        titleEl = overlayEl.querySelector('#sgPdfProgressTitle');
+        stageEl = overlayEl.querySelector('#sgPdfProgressStage');
+        iconEl = overlayEl.querySelector('#sgPdfProgressIcon');
+    }
+
+    function clearTimers() {
+        if (simTimer) {
+            clearInterval(simTimer);
+            simTimer = null;
+        }
+        if (hideTimer) {
+            clearTimeout(hideTimer);
+            hideTimer = null;
+        }
+    }
+
+    function renderValue(percent, stageText) {
+        const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+        currentPercent = clamped;
+        if (fillEl) fillEl.style.width = `${clamped}%`;
+        if (percentEl) percentEl.textContent = `${clamped}%`;
+        if (trackEl) trackEl.setAttribute('aria-valuenow', String(clamped));
+        if (stageText && stageEl) stageEl.textContent = stageText;
+    }
+
+    const ServigacoPdfProgress = {
+        start(title = 'Generando PDF...', onProgress) {
+            clearTimers();
+            ensureElements();
+            const card = overlayEl.querySelector('.sg-pdf-card');
+            card.classList.remove('is-done', 'is-error');
+            titleEl.textContent = title;
+            iconEl.innerHTML = `<i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i>`;
+            renderValue(0, 'Preparando documento...');
+            overlayEl.classList.add('is-visible');
+
+            requestAnimationFrame(() => {
+                if (currentPercent < 8) {
+                    renderValue(8, 'Preparando documento...');
+                    if (typeof onProgress === 'function') onProgress(8);
+                }
+            });
+
+            simTimer = setInterval(() => {
+                if (currentPercent >= 85) return;
+                const remaining = 85 - currentPercent;
+                const step = Math.max(1, remaining * 0.14);
+                const next = Math.min(85, currentPercent + step);
+                const label = next < 25
+                    ? 'Enviando datos al generador...'
+                    : 'Renderizando PDF...';
+                renderValue(next, label);
+                if (typeof onProgress === 'function') onProgress(Math.round(next));
+            }, 140);
+        },
+
+        set(percent, stageText, onProgress) {
+            ensureElements();
+            const next = Math.max(currentPercent, Math.min(99, percent));
+            renderValue(next, stageText);
+            if (typeof onProgress === 'function') onProgress(Math.round(next));
+        },
+
+        complete(stageText = '¡PDF listo y descargado!', onProgress) {
+            if (simTimer) {
+                clearInterval(simTimer);
+                simTimer = null;
+            }
+            ensureElements();
+            const card = overlayEl.querySelector('.sg-pdf-card');
+            card.classList.remove('is-error');
+            card.classList.add('is-done');
+            iconEl.innerHTML = `<i class="ti ti-circle-check" aria-hidden="true"></i>`;
+            renderValue(100, stageText);
+            if (typeof onProgress === 'function') onProgress(100);
+
+            return new Promise((resolve) => {
+                hideTimer = setTimeout(() => {
+                    overlayEl.classList.remove('is-visible');
+                    resolve();
+                }, 650);
+            });
+        },
+
+        fail(errorText = 'Error al generar el PDF') {
+            if (simTimer) {
+                clearInterval(simTimer);
+                simTimer = null;
+            }
+            ensureElements();
+            const card = overlayEl.querySelector('.sg-pdf-card');
+            card.classList.remove('is-done');
+            card.classList.add('is-error');
+            iconEl.innerHTML = `<i class="ti ti-alert-circle" aria-hidden="true"></i>`;
+            stageEl.textContent = errorText;
+
+            hideTimer = setTimeout(() => {
+                overlayEl.classList.remove('is-visible');
+            }, 900);
+        },
+
+        async fetchPdfConProgreso(endpoint, payload, options = {}) {
+            const title = options.title || 'Generando PDF...';
+            const onProgress = options.onProgress;
+            this.start(title, onProgress);
+
+            try {
+                this.set(16, 'Renderizando PDF en el servidor...', onProgress);
+
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    const contentType = response.headers.get('content-type') || '';
+                    if (contentType.includes('application/json')) {
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error || `Error HTTP ${response.status} al generar PDF.`);
+                    }
+                    throw new Error(`Error ${response.status}: No se pudo generar el PDF en ${endpoint}.`);
+                }
+
+                if (simTimer) {
+                    clearInterval(simTimer);
+                    simTimer = null;
+                }
+
+                let pdfBlob;
+                const totalBytes = Number(response.headers.get('content-length') || 0);
+                if (response.body && typeof response.body.getReader === 'function') {
+                    const reader = response.body.getReader();
+                    const chunks = [];
+                    let received = 0;
+                    this.set(Math.max(currentPercent, 86), 'Descargando archivo PDF...', onProgress);
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        if (value) {
+                            chunks.push(value);
+                            received += value.byteLength;
+                            if (totalBytes > 0) {
+                                const dlPct = 86 + Math.round((received / totalBytes) * 12);
+                                this.set(Math.min(98, dlPct), 'Descargando archivo PDF...', onProgress);
+                            }
+                        }
+                    }
+                    pdfBlob = new Blob(chunks, { type: 'application/pdf' });
+                } else {
+                    this.set(92, 'Descargando archivo PDF...', onProgress);
+                    pdfBlob = await response.blob();
+                }
+
+                this.set(99, 'Finalizando descarga...', onProgress);
+                await this.complete('¡PDF generado (100%)!', onProgress);
+                return pdfBlob;
+            } catch (error) {
+                this.fail(error.message || 'Error al generar el PDF');
+                throw error;
+            }
+        }
+    };
+
+    window.ServigacoPdfProgress = ServigacoPdfProgress;
+})();
