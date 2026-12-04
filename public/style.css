@@ -3952,13 +3952,13 @@ html.dark,
     font-size: 13px !important;
   }
   .tesis-header-actions > .tesis-header-action.sg-tool-btn {
-    padding: 0 8px !important;
-    gap: 6px !important;
-    font-size: 13px !important;
+    padding: 0 6px !important;
+    gap: 5px !important;
+    font-size: 12.5px !important;
   }
   .tesis-header-actions > .tesis-header-action.sg-tool-btn svg {
-    width: 18px !important;
-    height: 18px !important;
+    width: 16px !important;
+    height: 16px !important;
   }
 }
 
@@ -4320,6 +4320,12 @@ html.dark .sg-live-num.sg-bump {
 
 .sg-live-trigger:hover i {
   transform: translateY(2px);
+}
+
+@media (max-width: 640px) {
+  body.tesis-page {
+    padding-bottom: 104px;
+  }
 }
 
 @media (max-width: 480px) {

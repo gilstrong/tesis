@@ -631,6 +631,175 @@ function ejecutarLimpiarCotizacion() {
   mostrarNotificacion('Cotización limpiada', 'success');
 }
 
+function sincronizarSelectorComprobante() {
+  const select = document.getElementById('tipoComprobante');
+  const wrapper = select?.closest('.sg-thesis-select');
+  if (!select || !wrapper) return;
+  const triggerIcon = wrapper.querySelector('.sg-trigger-icon-box');
+  const triggerTitle = wrapper.querySelector('.sg-trigger-title');
+  const triggerDesc = wrapper.querySelector('.sg-trigger-desc');
+  const options = Array.from(wrapper.querySelectorAll('.sg-option'));
+  const selected = options.find(opt => opt.dataset.value === select.value);
+
+  if (selected) {
+    options.forEach(opt => opt.setAttribute('aria-selected', String(opt === selected)));
+    triggerTitle.textContent = selected.querySelector('.sg-option-title').textContent;
+    triggerDesc.textContent = selected.querySelector('.sg-option-desc').textContent;
+    const optionIcon = selected.querySelector('.sg-option-icon-box');
+    const toneClass = Array.from(optionIcon.classList).find(c => c.startsWith('sg-thesis-tone-')) || 'sg-thesis-tone-slate';
+    triggerIcon.className = `sg-trigger-icon-box ${toneClass}`;
+    triggerIcon.replaceChildren(...Array.from(optionIcon.childNodes).map(n => n.cloneNode(true)));
+  }
+}
+
+function inicializarSelectorComprobante(select) {
+  if (!select || select.dataset.comprobantePicker === 'true') return;
+  const presets = {
+    ninguno: { title: 'Sin comprobante', description: 'Cotización estándar sin ITBIS', icon: 'ti-file-text', tone: 'slate' },
+    fiscal: { title: 'Comprobante Fiscal (ITBIS 18%)', description: 'Incluye el 18% de ITBIS en el total', icon: 'ti-receipt', tone: 'blue' }
+  };
+
+  const label = document.querySelector(`label[for="${select.id}"]`);
+  const wrapper = document.createElement('div');
+  wrapper.className = 'sg-select-wrapper sg-thesis-select';
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'sg-trigger';
+  trigger.id = 'comprobante-select-trigger';
+  trigger.setAttribute('role', 'combobox');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-controls', 'comprobante-select-options');
+  if (label) {
+    if (!label.id) label.id = 'comprobante-select-label';
+    trigger.setAttribute('aria-labelledby', label.id);
+  }
+
+  const left = document.createElement('span');
+  left.className = 'sg-trigger-left';
+  const triggerIcon = document.createElement('span');
+  triggerIcon.className = 'sg-trigger-icon-box sg-thesis-tone-slate';
+  const text = document.createElement('span');
+  text.className = 'sg-trigger-text';
+  const title = document.createElement('span');
+  title.className = 'sg-trigger-title';
+  const desc = document.createElement('span');
+  desc.className = 'sg-trigger-desc';
+  text.append(title, desc);
+  left.append(triggerIcon, text);
+
+  const arrow = document.createElement('span');
+  arrow.className = 'sg-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.innerHTML = '<svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>';
+  trigger.append(left, arrow);
+
+  const dropdown = document.createElement('div');
+  dropdown.className = 'sg-dropdown';
+  dropdown.setAttribute('aria-hidden', 'true');
+  const list = document.createElement('ul');
+  list.className = 'sg-options-list';
+  list.id = 'comprobante-select-options';
+  list.setAttribute('role', 'listbox');
+
+  Array.from(select.options).forEach((nativeOpt, idx) => {
+    const cfg = presets[nativeOpt.value] || { title: nativeOpt.textContent.trim(), description: '', icon: 'ti-receipt', tone: 'blue' };
+    const li = document.createElement('li');
+    li.className = 'sg-option';
+    li.id = `comprobante-option-${idx}`;
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', 'false');
+    li.dataset.value = nativeOpt.value;
+
+    const iconBox = document.createElement('span');
+    iconBox.className = `sg-option-icon-box sg-thesis-tone-${cfg.tone}`;
+    const icon = document.createElement('i');
+    icon.className = `ti ${cfg.icon}`;
+    icon.setAttribute('aria-hidden', 'true');
+    iconBox.append(icon);
+
+    const info = document.createElement('span');
+    info.className = 'sg-option-info';
+    const optTitle = document.createElement('span');
+    optTitle.className = 'sg-option-title';
+    optTitle.textContent = cfg.title;
+    const optDesc = document.createElement('span');
+    optDesc.className = 'sg-option-desc';
+    optDesc.textContent = cfg.description;
+    info.append(optTitle, optDesc);
+
+    const check = document.createElement('span');
+    check.className = 'sg-check-icon';
+    check.setAttribute('aria-hidden', 'true');
+    check.innerHTML = '<i class="ti ti-check"></i>';
+
+    li.append(iconBox, info, check);
+    list.append(li);
+  });
+  dropdown.append(list);
+
+  select.parentNode.insertBefore(wrapper, select);
+  wrapper.append(select, trigger, dropdown);
+  select.classList.add('sg-native-select');
+  select.tabIndex = -1;
+  select.setAttribute('aria-hidden', 'true');
+  select.dataset.comprobantePicker = 'true';
+
+  const close = (returnFocus = false) => {
+    wrapper.classList.remove('sg-open');
+    trigger.setAttribute('aria-expanded', 'false');
+    dropdown.setAttribute('aria-hidden', 'true');
+    if (returnFocus) trigger.focus();
+  };
+  const open = () => {
+    wrapper.classList.add('sg-open');
+    trigger.setAttribute('aria-expanded', 'true');
+    dropdown.setAttribute('aria-hidden', 'false');
+    list.scrollTop = 0;
+  };
+  const choose = (opt) => {
+    if (!opt) return;
+    select.value = opt.dataset.value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    close(true);
+  };
+
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (wrapper.classList.contains('sg-open')) close();
+    else open();
+  });
+  trigger.addEventListener('keydown', (e) => {
+    const isOpen = wrapper.classList.contains('sg-open');
+    if (!isOpen && ['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+      e.preventDefault();
+      open();
+      return;
+    }
+    if (isOpen && e.key === 'Escape') {
+      e.preventDefault();
+      close(true);
+    } else if (isOpen && e.key === 'Tab') {
+      close();
+    }
+  });
+  list.addEventListener('click', (e) => {
+    const opt = e.target.closest('.sg-option');
+    if (opt) choose(opt);
+  });
+  label?.addEventListener('click', (e) => {
+    e.preventDefault();
+    trigger.focus();
+  });
+  select.addEventListener('change', sincronizarSelectorComprobante);
+  document.addEventListener('click', (e) => {
+    if (!wrapper.contains(e.target)) close();
+  });
+
+  sincronizarSelectorComprobante();
+}
+
 function actualizarCotizacion() {
   const contador = document.getElementById('cotizacionCount');
   const cuerpoTabla = document.getElementById('cotizacionBody');
@@ -700,6 +869,7 @@ function actualizarCotizacion() {
   if (footerTabla) footerTabla.style.display = 'table-footer-group';
 
   const subtotal = cotizacion.reduce((sum, item) => sum + item.precio, 0);
+  sincronizarSelectorComprobante();
   const tipoComp = document.getElementById('tipoComprobante')?.value || 'ninguno';
 
   let impuesto = 0;
@@ -1377,7 +1547,10 @@ function inicializarEventListeners() {
   }
 
   const tipoComp = document.getElementById('tipoComprobante');
-  if (tipoComp) tipoComp.addEventListener('change', actualizarCotizacion);
+  if (tipoComp) {
+    inicializarSelectorComprobante(tipoComp);
+    tipoComp.addEventListener('change', actualizarCotizacion);
+  }
 
   const btnLimp = document.getElementById('btnLimpiarCotizacion');
   if (btnLimp) btnLimp.addEventListener('click', limpiarCotizacion);
