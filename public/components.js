@@ -855,6 +855,7 @@ class ServigacoSettings extends HTMLElement {
             .settings-close:focus-visible, .settings-tab:focus-visible, .settings-control:focus-visible, #save-settings:focus-visible { outline: 3px solid var(--primary-blue); outline-offset: 2px; }
             .settings-header, .settings-status, .settings-tabs, .settings-footer { flex-shrink: 0; }
             .settings-status { padding: 10px 22px; color: var(--text-secondary); font-size: .82rem; background: var(--bg-tertiary); }
+            .settings-status[hidden] { display: none; }
             .settings-status[data-error="true"] { color: #b42318; background: #fef3f2; }
             .settings-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 12px 22px 0; border-bottom: 1px solid var(--border-light); }
             .settings-tab { flex: 0 0 auto; padding: 9px 13px; border: 0; border-bottom: 2px solid transparent; color: var(--text-secondary); background: transparent; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
@@ -908,7 +909,6 @@ class ServigacoSettings extends HTMLElement {
             <header class="settings-header">
                 <div>
                     <h2 id="settings-title"><i class="ti ti-settings" aria-hidden="true"></i> Configuración de precios</h2>
-                    <p>Catálogo compartido para cotizaciones nuevas</p>
                 </div>
                 <button id="close-settings" class="settings-close" type="button" aria-label="Cerrar configuración" title="Cerrar">
                     <i class="ti ti-x" aria-hidden="true"></i>
@@ -1360,6 +1360,7 @@ class ServigacoSettings extends HTMLElement {
         const status = this.querySelector('#settings-status');
         if (!status) return;
         status.textContent = message;
+        status.hidden = false;
         status.dataset.error = 'true';
     }
 
@@ -1397,17 +1398,18 @@ class ServigacoSettings extends HTMLElement {
         const status = this.querySelector('#settings-status');
         if (!status) return;
         const message = this.conflict
-            ? 'El catálogo cambió en otro dispositivo. Cierra y vuelve a abrir para revisar los valores nuevos.'
-            : this.dirty
-                ? 'Hay cambios sin guardar. Guarda para sincronizarlos.'
-                : this.status.message;
+            ? 'Los precios cambiaron en otra sesión. Cierra y vuelve a abrir para ver los valores nuevos.'
+            : !this.status.ready
+                ? this.status.message
+                : '';
         status.textContent = message;
+        status.hidden = !message;
         status.dataset.error = String(this.conflict || !this.status.ready);
         const permission = this.querySelector('#settings-permission');
         if (permission) {
             permission.textContent = this.isAdmin
-                ? 'Administrador verificado · los cambios se sincronizan entre dispositivos.'
-                : 'Solo lectura · se requiere el claim admin: true para guardar.';
+                ? ''
+                : 'Solo lectura · inicia sesión como administrador para guardar.';
         }
     }
 
@@ -1511,7 +1513,7 @@ class ServigacoSettings extends HTMLElement {
             saved = true;
             this.updateStatus();
             if (typeof window.mostrarNotificacion === 'function') {
-                window.mostrarNotificacion('Precios guardados y sincronizados con Firebase.', 'success');
+                window.mostrarNotificacion('Precios guardados.', 'success');
             }
         } catch (error) {
             console.error('[Configuración] Error guardando precios:', error);
