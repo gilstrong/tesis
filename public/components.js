@@ -288,35 +288,6 @@ if ('onpageswap' in window) {
   });
 }
 
-class ServiGacoFooter extends HTMLElement {
-  connectedCallback() {
-    this.innerHTML = `
-      <footer class="w-full mt-12 p-8 bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-700 text-center transition-all duration-300 hover:shadow-xl">
-        <div class="flex flex-col items-center justify-center gap-4">
-          <div class="flex items-center gap-3">
-            <span class="text-2xl font-black bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent font-montserrat">ServiGaco</span>
-            <span class="w-px h-6 bg-gray-300 dark:bg-gray-600"></span>
-            <span class="text-sm font-semibold text-gray-500 dark:text-gray-400 tracking-wide uppercase">Calidad y Rapidez</span>
-          </div>
-          
-          <p class="text-sm text-gray-500 dark:text-gray-400 max-w-md leading-relaxed">
-            Expertos en impresión de tesis, planos y material publicitario. 
-            <br>Ubicados en Santo Domingo, República Dominicana.
-          </p>
-          
-          <div class="w-full h-px bg-gradient-to-r from-transparent via-gray-200 dark:via-gray-700 to-transparent my-2"></div>
-
-          <div class="text-xs font-medium text-gray-600 dark:text-gray-400">
-            &copy; ${new Date().getFullYear()} ServiGaco. Todos los derechos reservados.
-          </div>
-        </div>
-      </footer>
-    `;
-  }
-}
-
-customElements.define('servigaco-footer', ServiGacoFooter);
-
 /**
  * COMPONENTE: AI Assistant Bot
  */
