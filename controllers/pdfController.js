@@ -196,6 +196,183 @@ const analizarPDF = async (req, res) => {
     }
 };
 
+function escapeHtmlPdf(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[ch]);
+}
+
+function toNumericPdf(value, fallback = 0) {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : fallback;
+    if (typeof value === 'string') {
+        const cleaned = value.replace(/RD\$/gi, '').replace(/,/g, '').trim();
+        if (!cleaned) return fallback;
+        const parsed = Number(cleaned);
+        return Number.isFinite(parsed) ? parsed : fallback;
+    }
+    return fallback;
+}
+
+function round2Pdf(value) {
+    return Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function normalizarDatosFacturaPDF(data = {}) {
+    const fuentes = [data.items, data.productos, data.servicios, data.detalles];
+    let rawItems = [];
+    for (const fuente of fuentes) {
+        if (Array.isArray(fuente) && fuente.length > 0) {
+            rawItems = fuente;
+            break;
+        }
+        if (fuente && typeof fuente === 'object' && !Array.isArray(fuente)) {
+            const valores = Object.values(fuente).filter(Boolean);
+            if (valores.length > 0) {
+                rawItems = valores;
+                break;
+            }
+        }
+    }
+
+    const listaItems = rawItems.map(raw => {
+        const item = raw && typeof raw === 'object' ? raw : {};
+        const cantidadRaw = toNumericPdf(item.cantidad ?? item.qty ?? item.unidades, 1);
+        const cantidad = cantidadRaw > 0 ? cantidadRaw : 1;
+        const impRaw = item.precio ?? item.importe ?? item.subtotal ?? item.total;
+        const unitRaw = item.precioUnitario ?? item.precio_unitario ?? item.valorUnitario ?? item.precioUnit ?? item.valor;
+
+        let precioUnitario = unitRaw !== undefined && unitRaw !== null && unitRaw !== '' ? toNumericPdf(unitRaw, 0) : 0;
+        let precio = impRaw !== undefined && impRaw !== null && impRaw !== '' ? toNumericPdf(impRaw, 0) : 0;
+        if (precio === 0 && precioUnitario !== 0) precio = round2Pdf(precioUnitario * cantidad);
+        if (precioUnitario === 0 && precio !== 0) precioUnitario = round2Pdf(precio / cantidad);
+
+        return {
+            nombre: String(item.nombre || item.servicio || item.producto || item.concepto || item.titulo || 'Item').trim(),
+            descripcion: String(item.descripcion || item.detalle || item.detalle_tecnico || '').trim(),
+            cantidad,
+            precioUnitario: round2Pdf(precioUnitario),
+            precio: round2Pdf(precio),
+            exento: Boolean(item.exento)
+        };
+    });
+
+    if (listaItems.length === 0 && (data.descripcion || data.detalle_tecnico || data.total !== undefined)) {
+        const fallbackTotal = Math.abs(toNumericPdf(data.total, 0));
+        const fallbackCant = Math.max(1, toNumericPdf(data.cantidad, 1));
+        listaItems.push({
+            nombre: data.tipo === 'Tesis' ? 'Trabajo de Tesis' : String(data.concepto || 'Servicio Facturado'),
+            descripcion: String(data.detalle_tecnico || data.descripcion || '').trim(),
+            cantidad: fallbackCant,
+            precioUnitario: round2Pdf(fallbackTotal / fallbackCant),
+            precio: round2Pdf(fallbackTotal),
+            exento: Boolean(data.exento)
+        });
+    }
+
+    const sumaItems = round2Pdf(listaItems.reduce((sum, it) => sum + it.precio, 0));
+    const descuentoRaw = Math.max(0, toNumericPdf(data.descuento ?? data.descuento_total, 0));
+    const hasTotal = data.total !== undefined && data.total !== null && data.total !== '';
+    const totalGuardado = hasTotal ? round2Pdf(Math.abs(toNumericPdf(data.total, 0))) : null;
+
+    let impuestos = Array.isArray(data.impuestos)
+        ? data.impuestos.map(imp => ({ nombre: String(imp?.nombre || 'ITBIS (18%)'), monto: round2Pdf(toNumericPdf(imp?.monto, 0)) }))
+        : null;
+
+    let subtotal = data.subtotal !== undefined && data.subtotal !== null && data.subtotal !== ''
+        ? round2Pdf(toNumericPdf(data.subtotal, sumaItems))
+        : null;
+    let descuento = round2Pdf(descuentoRaw);
+    let total = totalGuardado;
+
+    if (!impuestos) {
+        const taxVal = data.itbis ?? data.itbis_total ?? data.impuesto;
+        if (taxVal !== undefined && taxVal !== null && taxVal !== '') {
+            const montoTax = round2Pdf(Math.abs(toNumericPdf(taxVal, 0)));
+            impuestos = [{ nombre: data.nombreImpuesto || 'ITBIS (18%)', monto: montoTax }];
+            if (subtotal === null) subtotal = sumaItems;
+            if (total === null) total = round2Pdf(Math.max(0, subtotal - descuento + montoTax));
+        } else {
+            const ncfPrefix = data.ncf ? String(data.ncf).substring(0, 3).toUpperCase() : '';
+            const todosExentos = listaItems.length > 0 && listaItems.every(it => it.exento);
+            const esExento = ncfPrefix === 'B14' || data.exento === true || todosExentos;
+            const tasa = esExento ? 0 : (ncfPrefix === 'B15' ? 0.10 : 0.18);
+            const nombreImp = esExento ? 'Exento' : (ncfPrefix === 'B15' ? 'ISR (10%)' : 'ITBIS (18%)');
+
+            if (esExento || tasa === 0) {
+                if (subtotal === null) subtotal = sumaItems;
+                impuestos = [{ nombre: nombreImp, monto: 0 }];
+                if (total === null) total = round2Pdf(Math.max(0, subtotal - descuento));
+            } else if (total !== null && total > Math.max(0, sumaItems - descuento) + 0.05) {
+                if (subtotal === null) subtotal = sumaItems;
+                const montoTax = round2Pdf(Math.max(0, total - Math.max(0, subtotal - descuento)));
+                impuestos = [{ nombre: nombreImp, monto: montoTax }];
+            } else if (total !== null && tasa === 0.18 && ['B01', 'B02', ''].includes(ncfPrefix)) {
+                const sumaGravada = listaItems.filter(i => !i.exento).reduce((s, i) => s + i.precio, 0);
+                const propGravada = sumaItems > 0 ? Math.min(1, Math.max(0, sumaGravada / sumaItems)) : 1;
+                const porcionGravada = total * propGravada;
+                const porcionExenta = sumaItems > 0 ? (total - porcionGravada) : 0;
+                const baseTotal = round2Pdf((porcionGravada / 1.18) + porcionExenta);
+                descuento = descuentoRaw > 0 ? round2Pdf(descuentoRaw / (1 + (0.18 * propGravada))) : 0;
+                if (subtotal === null) subtotal = round2Pdf(baseTotal + descuento);
+                const montoTax = round2Pdf(Math.max(0, total - Math.max(0, subtotal - descuento)));
+                impuestos = [{ nombre: nombreImp, monto: montoTax }];
+            } else {
+                if (subtotal === null) subtotal = sumaItems;
+                const base = Math.max(0, subtotal - descuento);
+                const montoTax = total !== null ? round2Pdf(Math.max(0, total - base)) : round2Pdf(base * tasa);
+                impuestos = [{ nombre: nombreImp, monto: montoTax }];
+                if (total === null) total = round2Pdf(base + montoTax);
+            }
+        }
+    }
+
+    if (subtotal === null) subtotal = sumaItems;
+    const totalImpuestos = round2Pdf(impuestos.reduce((s, i) => s + toNumericPdf(i.monto, 0), 0));
+    if (total === null) total = round2Pdf(Math.max(0, subtotal - descuento + totalImpuestos));
+
+    let fechaStr = data.fecha;
+    if (!fechaStr && data.fecha_facturacion) {
+        const d = new Date(data.fecha_facturacion);
+        fechaStr = Number.isNaN(d.getTime()) ? String(data.fecha_facturacion) : d.toLocaleDateString('es-DO');
+    }
+    if (!fechaStr) fechaStr = new Date().toLocaleDateString('es-DO');
+
+    const cliente = data.cliente && typeof data.cliente === 'object' ? data.cliente : {};
+    const datosCliente = {
+        nombre: cliente.nombre || (typeof data.cliente === 'string' ? data.cliente : '') || data.razon_social || data.nombre || 'Cliente General',
+        rnc: cliente.rnc || data.rnc_cliente || data.rnc || 'N/A',
+        telefono: cliente.telefono || data.telefono_cliente || data.telefono || 'N/A'
+    };
+
+    const ncfPrefix = data.ncf ? String(data.ncf).substring(0, 3).toUpperCase() : '';
+    let tituloDocumento = data.tituloDocumento;
+    if (!tituloDocumento) {
+        if (ncfPrefix === 'B01') tituloDocumento = 'FACTURA DE CRÉDITO FISCAL';
+        else if (ncfPrefix === 'B02') tituloDocumento = 'FACTURA DE CONSUMO';
+        else if (ncfPrefix === 'B14') tituloDocumento = 'REGÍMENES ESPECIALES';
+        else if (ncfPrefix === 'B15') tituloDocumento = 'GUBERNAMENTAL';
+        else if (ncfPrefix === 'B04') tituloDocumento = 'NOTA DE CRÉDITO';
+        else tituloDocumento = 'FACTURA';
+    }
+
+    return {
+        ncf: data.ncf || 'N/A',
+        fecha: String(fechaStr),
+        condicion: data.condicion || 'Contado',
+        tituloDocumento,
+        datosCliente,
+        listaItems,
+        subtotal,
+        descuento,
+        impuestos,
+        total
+    };
+}
+
 /**
  * Genera un PDF a partir de una plantilla HTML directa o de datos JSON de cotización/factura.
  */
@@ -226,26 +403,42 @@ const generarPDF = async (req, res) => {
 
         // MODO 2: DATOS JSON
         const logoSrc = logoBase64Cache;
-        const { ncf, fecha, cliente, items, subtotal, impuestos, total, tituloDocumento, condicion } = data;
-        const listaItems = Array.isArray(items) ? items : [];
-        const datosCliente = cliente || {};
+        const {
+            ncf,
+            fecha,
+            condicion,
+            tituloDocumento,
+            datosCliente,
+            listaItems,
+            subtotal,
+            descuento,
+            impuestos,
+            total
+        } = normalizarDatosFacturaPDF(data);
 
         const rows = listaItems.map((item, i) => `
             <tr class="${i % 2 === 0 ? 'bg-gray' : ''}">
                 <td class="col-desc">
-                    <div class="item-name">${item.nombre || 'Item'}</div>
-                    <div class="item-desc">${item.descripcion || ''}</div>
+                    <div class="item-name">${escapeHtmlPdf(item.nombre || 'Item')}</div>
+                    <div class="item-desc">${escapeHtmlPdf(item.descripcion || '')}</div>
                 </td>
                 <td class="col-center">${item.cantidad || 0}</td>
-                <td class="col-right">RD$ ${parseFloat(item.precioUnitario || 0).toLocaleString('es-DO', {minimumFractionDigits: 2})}</td>
-                <td class="col-right font-bold">RD$ ${parseFloat(item.precio || 0).toLocaleString('es-DO', {minimumFractionDigits: 2})}</td>
+                <td class="col-right">RD$ ${parseFloat(item.precioUnitario || 0).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td class="col-right font-bold">RD$ ${parseFloat(item.precio || 0).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
             </tr>
         `).join('');
 
-        const impuestosHTML = (impuestos || []).map(imp => `
+        const descuentoHTML = descuento > 0 ? `
             <tr class="tax-row">
-                <td class="label">${imp.nombre}:</td>
-                <td class="value">RD$ ${parseFloat(imp.monto || 0).toLocaleString('es-DO', {minimumFractionDigits: 2})}</td>
+                <td class="label">Descuento:</td>
+                <td class="value">-RD$ ${parseFloat(descuento).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+            </tr>
+        ` : '';
+
+        const impuestosHTML = impuestos.map(imp => `
+            <tr class="tax-row">
+                <td class="label">${escapeHtmlPdf(imp.nombre)}:</td>
+                <td class="value">RD$ ${parseFloat(imp.monto || 0).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
             </tr>
         `).join('');
 
@@ -310,17 +503,17 @@ const generarPDF = async (req, res) => {
                     </p>
                 </div>
                 <div class="invoice-details">
-                    <h1 class="invoice-title">${tituloDocumento || 'FACTURA'}</h1>
-                    <div class="meta-item"><span class="meta-label">NCF:</span><span class="meta-value" style="color: #2563eb;">${ncf || 'N/A'}</span></div>
-                    <div class="meta-item"><span class="meta-label">Fecha:</span><span class="meta-value">${fecha}</span></div>
-                    <div class="meta-item"><span class="meta-label">Condición:</span><span class="meta-value" style="text-transform: capitalize;">${condicion || 'Contado'}</span></div>
+                    <h1 class="invoice-title">${escapeHtmlPdf(tituloDocumento || 'FACTURA')}</h1>
+                    <div class="meta-item"><span class="meta-label">NCF:</span><span class="meta-value" style="color: #2563eb;">${escapeHtmlPdf(ncf || 'N/A')}</span></div>
+                    <div class="meta-item"><span class="meta-label">Fecha:</span><span class="meta-value">${escapeHtmlPdf(fecha)}</span></div>
+                    <div class="meta-item"><span class="meta-label">Condición:</span><span class="meta-value" style="text-transform: capitalize;">${escapeHtmlPdf(condicion || 'Contado')}</span></div>
                 </div>
             </div>
 
             <div class="client-box">
                 <div class="client-label">Facturado a:</div>
-                <div class="client-name">${datosCliente.nombre || 'Cliente General'}</div>
-                <div class="client-meta">RNC/Cédula: ${datosCliente.rnc || 'N/A'} • Tel: ${datosCliente.telefono || 'N/A'}</div>
+                <div class="client-name">${escapeHtmlPdf(datosCliente.nombre || 'Cliente General')}</div>
+                <div class="client-meta">RNC/Cédula: ${escapeHtmlPdf(datosCliente.rnc || 'N/A')} • Tel: ${escapeHtmlPdf(datosCliente.telefono || 'N/A')}</div>
             </div>
 
             <table>
@@ -339,12 +532,13 @@ const generarPDF = async (req, res) => {
                 <table class="totals-table">
                     <tr>
                         <td class="label">Subtotal:</td>
-                        <td class="value">RD$ ${parseFloat(subtotal || 0).toLocaleString('es-DO', {minimumFractionDigits: 2})}</td>
+                        <td class="value">RD$ ${round2Pdf(subtotal).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                     </tr>
+                    ${descuentoHTML}
                     ${impuestosHTML}
                     <tr class="total-row">
                         <td class="total-final-label">TOTAL:</td>
-                        <td class="total-final-value">RD$ ${parseFloat(total || 0).toLocaleString('es-DO', {minimumFractionDigits: 2})}</td>
+                        <td class="total-final-value">RD$ ${round2Pdf(total).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                     </tr>
                 </table>
             </div>
