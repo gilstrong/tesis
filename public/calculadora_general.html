@@ -157,6 +157,9 @@
       color: #312e81;
       line-height: 1;
       font-family: 'Montserrat', sans-serif;
+      min-width: 6ch;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
     }
     .lomo-result-in {
       font-size: 1.1rem;
@@ -164,6 +167,9 @@
       color: #6366f1;
       margin-top: 0.2rem;
       font-family: 'Courier New', Courier, monospace;
+      min-width: 6ch;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
     }
 
     /* Escena del libro */
@@ -353,18 +359,6 @@
     }
     .lomo-scale-notice.visible { display: inline-block; }
 
-    /* Disclaimer */
-    .lomo-disclaimer {
-      margin-top: 1.5rem;
-      font-size: 0.7rem;
-      color: #94a3b8;
-      line-height: 1.6;
-      text-align: center;
-      border-top: 1px solid #e2e8f0;
-      padding-top: 1rem;
-    }
-
-
     /* Contraportada al lado izquierdo (lomo-backcover-side) */
     .lomo-backcover-side {
       border-radius: 4px 0 0 4px;
@@ -433,7 +427,6 @@
       <header class="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
         <div>
           <h1 class="text-3xl font-extrabold text-slate-800 dark:text-white tracking-tight">Calculadora de Servicios</h1>
-          <p class="subtitle mt-2">Cotiza impresiones, ploteos, encuadernados y más</p>
         </div>
         <div class="sg-tools-bar">
           <button type="button" onclick="abrirModalCalculoHojas()" class="sg-tool-btn" title="Calculadora de Hojas para Impresión">
@@ -1755,32 +1748,11 @@
           <h3 class="text-2xl font-bold text-white flex items-center gap-3"><span class="text-3xl"><i class="ti ti-chart-bar" aria-hidden="true"></i></span> Dashboard de Operaciones</h3>
           <p class="text-indigo-100 text-sm mt-1">Resumen de Tesis y Trabajos realizados</p>
         </div>
-        <a href="analitica-visitantes.html" target="_blank" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg font-bold text-xs shadow transition-all flex items-center gap-1.5 mr-2" title="Abrir panel de analítica de visitantes">
-            <span><i class="ti ti-world" aria-hidden="true"></i></span> Analítica Visitantes
-          </a>
-          <button id="btnCerrarDashboard" class="p-2 rounded-full text-white hover:bg-white/20 transition-all" aria-label="Cerrar dashboard" title="Cerrar dashboard">
+        <button id="btnCerrarDashboard" class="p-2 rounded-full text-white hover:bg-white/20 transition-all" aria-label="Cerrar dashboard" title="Cerrar dashboard">
           <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
       </div>
       <div class="p-6 overflow-y-auto bg-gray-50 dark:bg-gray-900 flex-1">
-        <!-- Banner Analítica de Visitantes -->
-        <div class="mb-6 p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex flex-col md:flex-row items-center justify-between gap-4 border border-indigo-500/20 shadow-md">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl">
-              <span><i class="ti ti-world" aria-hidden="true"></i></span>
-            </div>
-            <div>
-              <h4 class="font-bold text-white text-sm flex items-center gap-2">
-                Monitoreo de Visitantes en Tiempo Real
-                <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30">En Vivo</span>
-              </h4>
-              <p class="text-slate-400 text-xs mt-0.5">Geolocalización por IP, páginas visitadas, navegadores y visitantes activos ahora.</p>
-            </div>
-          </div>
-          <a href="analitica-visitantes.html" target="_blank" class="px-4 py-2 rounded-xl font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 shadow transition-all flex items-center gap-2 text-xs whitespace-nowrap">
-            <span><i class="ti ti-chart-bar" aria-hidden="true"></i></span> Abrir Dashboard de Visitantes
-          </a>
-        </div>
         <div class="flex flex-wrap gap-4 mb-6 items-end bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
           <div>
             <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">Desde</label>
@@ -1845,7 +1817,7 @@
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md m-4 p-6 animate-slide-in-up border border-red-200 dark:border-red-900">
       <div class="text-center mb-6">
         <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-4"><i class="ti ti-alert-triangle" aria-hidden="true"></i></div>
-        <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-2">¿Confirmar Anulación?</h3>
+        <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-2">¿Confirmar anulación?</h3>
         <p class="text-gray-600 dark:text-gray-300 text-sm">Esta acción es irreversible. Se generará una Nota de Crédito (B04).</p>
         <p class="text-gray-500 dark:text-gray-400 text-xs mt-2">Escribe <span class="font-bold text-red-600 select-all">anular</span> abajo para confirmar.</p>
       </div>
@@ -1863,8 +1835,8 @@
   <div id="modalConfirmarEliminar" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-[80] hidden animate-fade-in">
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm m-4 p-6 animate-slide-in-up border border-gray-200 dark:border-gray-700 text-center">
       <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-4"><i class="ti ti-trash" aria-hidden="true"></i></div>
-      <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-2">¿Eliminar Cotización?</h3>
-      <p class="text-gray-600 dark:text-gray-300 text-sm mb-6">¿Estás seguro de eliminar <span id="nombreCotizacionEliminar" class="font-bold text-gray-800 dark:text-white">esta cotización</span>?<br>Esta acción no se puede deshacer.</p>
+      <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-2">¿Eliminar cotización?</h3>
+      <p class="text-gray-600 dark:text-gray-300 text-sm mb-6">¿Estás seguro de que deseas eliminar <span id="nombreCotizacionEliminar" class="font-bold text-gray-800 dark:text-white">esta cotización</span>?<br>Esta acción no se puede deshacer.</p>
       <div class="flex gap-3 justify-center">
         <button id="btnCancelarEliminar" class="flex-1 px-5 py-2.5 rounded-xl font-bold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors">Cancelar</button>
         <button id="btnConfirmarEliminar" class="flex-1 px-5 py-2.5 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 shadow-lg shadow-red-500/30 transition-all transform hover:-translate-y-1">Sí, Eliminar</button>
@@ -1878,7 +1850,7 @@
   <div id="modalConfirmarLimpiar" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-[80] hidden animate-fade-in">
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm m-4 p-6 animate-slide-in-up border border-gray-200 dark:border-gray-700 text-center">
       <div class="w-16 h-16 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-4"><i class="ti ti-brush" aria-hidden="true"></i></div>
-      <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-2">¿Limpiar Todo?</h3>
+      <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-2">¿Limpiar todo?</h3>
       <p id="textoConfirmarLimpiar" class="text-gray-600 dark:text-gray-300 text-sm mb-6">Se borrarán todos los datos actuales.</p>
       <div class="flex gap-3 justify-center">
         <button id="btnCancelarLimpiar" class="flex-1 px-5 py-2.5 rounded-xl font-bold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors">Cancelar</button>
@@ -1894,8 +1866,8 @@
     <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm m-4 p-8 animate-slide-in-up border border-blue-200 dark:border-blue-900">
       <div class="text-center mb-6">
         <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-4"><i class="ti ti-shield-lock" aria-hidden="true"></i></div>
-        <h3 class="text-xl font-bold text-gray-800 dark:text-white">Acceso Autorizado</h3>
-        <p class="text-gray-500 dark:text-gray-400 text-sm mt-2">Ingresa tus credenciales para facturar.</p>
+        <h3 class="text-xl font-bold text-gray-800 dark:text-white">Acceso Administrativo</h3>
+        <p class="text-gray-500 dark:text-gray-400 text-sm mt-2">Ingresa tu usuario y contraseña.</p>
       </div>
       <form id="formLogin" class="space-y-4">
         <input type="text" id="usuarioLogin" placeholder="Usuario (ej: admin)" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-300 focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-700 dark:border-gray-600 dark:text-white" required>
@@ -2103,7 +2075,7 @@
         <!-- Botón iniciar cola -->
         <button id="pdfqBtnIniciar" onclick="pdfq_iniciarCola()" disabled class="w-full py-3 px-6 rounded-xl font-bold text-white bg-gradient-to-r from-blue-600 to-blue-800 hover:from-blue-500 hover:to-blue-700 shadow-lg shadow-blue-500/40 transform transition-all duration-200 hover:-translate-y-1 flex items-center justify-center gap-2 disabled:from-gray-300 disabled:to-gray-400 disabled:shadow-none disabled:transform-none dark:disabled:from-gray-600 dark:disabled:to-gray-700 disabled:cursor-not-allowed">
           <span id="pdfqBtnIniciarIcon"><i class="ti ti-file-type-pdf" aria-hidden="true"></i></span>
-          <span id="pdfqBtnIniciarText">ANALIZAR PDF(s)</span>
+          <span id="pdfqBtnIniciarText">Analizar PDF(s)</span>
         </button>
 
         <!-- Resumen general (solo PDFs completados) -->
@@ -2128,7 +2100,7 @@
             </div>
           </div>
           <button id="pdfqBtnCotizar" onclick="pdfq_cotizarTodos()" disabled class="w-full mt-4 py-3 px-6 rounded-xl font-bold text-white bg-gradient-to-r from-green-600 to-green-700 hover:from-green-500 hover:to-green-600 shadow-lg shadow-green-500/40 transform transition-all duration-200 hover:-translate-y-1 flex items-center justify-center gap-2 disabled:from-gray-300 disabled:to-gray-400 disabled:shadow-none disabled:transform-none dark:disabled:from-gray-600 dark:disabled:to-gray-700 disabled:cursor-not-allowed">
-            <i class="ti ti-arrow-down" aria-hidden="true"></i> COTIZAR TODOS (usar datos en calculadora)
+            <i class="ti ti-arrow-down" aria-hidden="true"></i> Cotizar Todos (Usar Datos en Calculadora)
           </button>
         </div>
 
@@ -2173,7 +2145,7 @@
       });
 
       if (filas.length === 0) {
-        alert('La cotización está vacía. Agregá al menos un servicio antes de exportar.');
+        alert('La cotización está vacía. Agrega al menos un servicio antes de exportar.');
         return;
       }
 
@@ -2581,13 +2553,13 @@
       if (btnCotizar) btnCotizar.disabled = !hayCompletados || _PDFQ.procesando;
 
       if (_PDFQ.procesando) {
-        txtIniciar.textContent = 'ANALIZANDO...';
+        txtIniciar.textContent = 'Analizando...';
         iconoIniciar.innerHTML = window.servigacoIcon('refresh');
       } else if (hayPendientes) {
-        txtIniciar.textContent = 'ANALIZAR PDF(s)';
+        txtIniciar.textContent = 'Analizar PDF(s)';
         iconoIniciar.innerHTML = window.servigacoIcon('file-type-pdf');
       } else {
-        txtIniciar.textContent = 'ANÁLISIS COMPLETADO';
+        txtIniciar.textContent = 'Análisis completado';
         iconoIniciar.innerHTML = window.servigacoIcon('circle-check');
       }
     }
@@ -2678,7 +2650,7 @@
       } else {
         var errores = _PDFQ.archivos.filter(function (a) { return a.estado === 'error'; }).length;
         if (errores > 0) {
-          mostrarNotificacion('⚠️ ' + errores + ' PDF(s) no pudieron analizarse. Podés reintentarlos individualmente.', 'warning');
+          mostrarNotificacion('⚠️ ' + errores + ' PDF(s) no pudieron analizarse. Puedes reintentarlos individualmente.', 'warning');
         } else {
           mostrarNotificacion('✅ Análisis completado correctamente.', 'success');
         }
@@ -2871,7 +2843,7 @@
       var tieneCostoTerm = !isNaN(valCostoTerm) && valCostoTerm >= 0 && inpCostoTerm.value !== '';
 
       if (!tieneBN && !tieneColor && !tieneTermTipo && !tieneCostoTerm) {
-        alert('Escribí o elegí al menos un valor (precio B/N, Color, tipo de terminación o costo de terminación) para aplicar.');
+        alert('Escribe o elige al menos un valor (precio B/N, Color, tipo de terminación o costo de terminación) para aplicar.');
         return;
       }
 
@@ -2942,7 +2914,7 @@
       var msg = '✅ Cambios aplicados a ' + afectados + ' documento(s).';
       var saltados = saltadosBN + saltadosColor + saltadosTerm;
       if (saltados > 0) {
-        msg += ' Se dejaron sin tocar valores editados a mano en algunas filas (desmarcá la casilla si querés pisarlos también).';
+        msg += ' Se dejaron sin tocar valores editados a mano en algunas filas (desmarca la casilla si quieres sobrescribirlos también).';
       }
       alert(msg);
     }
@@ -3610,10 +3582,9 @@
             <input
               type="number"
               id="lomoInputPaginas"
-              min="1" placeholder="Ej: 185" aria-label="Cantidad de páginas del libro"
+              min="1" aria-label="Cantidad de páginas del libro"
               class="sg-quantity-input w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-gray-700 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all duration-200 outline-none font-medium dark:bg-gray-700 dark:border-gray-600 dark:text-white"
             />
-            <small class="text-xs text-gray-400 mt-1 ml-1">Escribe el total de páginas del documento</small>
           </div>
 
           <!-- Upload PDF -->
@@ -3627,7 +3598,6 @@
               <span id="lomoPDFLabel">Seleccionar PDF</span>
             </label>
             <input type="file" id="lomoFilePDF" accept=".pdf" class="hidden" onchange="lomo_procesarPDF(this)">
-            <small class="text-xs text-gray-400 mt-1 ml-1">Extrae portada y contraportada automáticamente</small>
           </div>
 
         </div>
@@ -3667,7 +3637,7 @@
               <option value="1">1 cara (Tesis / 1 hoja por pág.)</option>
               <option value="2" selected>2 caras / Dúplex (Libro / 2 págs. por hoja)</option>
             </select>
-            <small class="text-xs text-gray-400 mt-1 ml-1">Calcula cuántas hojas físicas forman el lomo</small>
+            <small class="text-xs text-gray-400 mt-1 ml-1">Cálculo de hojas físicas</small>
           </div>
         </div>
 
@@ -3736,16 +3706,9 @@
           </p>
         </div>
 
-        <!-- Disclaimer -->
-        <p class="lomo-disclaimer">
-          <strong>Referencia de taller:</strong> Calibre real por hoja para Papel Bond (20, ~0.095 mm), Satinado sin brillo (120g, ~0.098 mm), Satinado con brillo (100g, ~0.072 mm) y Papel Hilo (20, ~0.112 mm).<br>
-          El resultado es una estimación de precisión para ajuste de encuadernación, lomo y quemado.
-        </p>
-
       </div><!-- /cuerpo -->
     </div>
   </div>
 
-  <script defer src="tracker.js"></script>
 </body>
 </html>

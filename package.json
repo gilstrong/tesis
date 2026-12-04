@@ -21,15 +21,12 @@
   "dependencies": {
     "@google/genai": "^2.8.0",
     "@notionhq/client": "^5.25.2",
-    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^4.19.2",
-    "express-rate-limit": "^8.7.0",
     "firebase-admin": "^13.6.1",
     "multer": "^1.4.5-lts.1",
     "puppeteer": "^22.15.0",
-    "ua-parser-js": "^2.0.10",
     "uuid": "^14.0.2"
   },
   "devDependencies": {

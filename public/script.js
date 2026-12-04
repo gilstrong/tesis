@@ -376,6 +376,7 @@ function inicializarSelectorTesis(select, config = {}) {
   const id = `tesis-select-${select.id}`;
   const wrapper = document.createElement('div');
   wrapper.className = 'sg-select-wrapper sg-thesis-select';
+  if (select.id === 'colorTapa') wrapper.classList.add('sg-single-line-options');
   wrapper.dataset.placeholder = preset?.placeholder || `Selecciona ${labelText.toLocaleLowerCase()}`;
   wrapper.dataset.icon = preset?.icon || 'ti-list-details';
   wrapper.dataset.tone = preset?.tone || 'cyan';

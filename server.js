@@ -5,7 +5,6 @@ const path = require('path');
 const https = require('https');
 const crypto = require('crypto');
 const { GoogleGenAI } = require('@google/genai');
-const cookieParser = require('cookie-parser');
 const cors = require('cors');
 const { DEFAULTS: DEFAULT_PRICE_CATALOG, buildCatalog, validate: validatePriceCatalog } = require('./public/pricing-config');
 
@@ -167,8 +166,6 @@ app.use(express.json({
 app.use(express.urlencoded({
     extended: true
 }));
-
-app.use(cookieParser());
 
 // ------------------------
 // CORS & PREFLIGHT (Soporta cookies, credentials y evita Error 405)
@@ -415,12 +412,6 @@ app.post('/notion/archivar', async (req, res) => {
         res.status(500).json({ success: false, error: err.message });
     }
 });
-
-// ------------------------
-// MONITOREO Y ANALÍTICA DE VISITANTES
-// ------------------------
-app.use('/api/visitors', require('./routes/visitorRoutes'));
-app.use('/api', require('./routes/analyticsRoutes'));
 
 // ------------------------
 // ARCHIVOS ESTÁTICOS (Mover al final)

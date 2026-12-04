@@ -4132,7 +4132,7 @@ async function usarCombo(id) {
 async function eliminarCombo(id) {
   if (!verificarPermisoAdmin()) return;
   
-  if (confirm('¿Estás seguro de eliminar este combo permanentemente?')) {
+  if (confirm('¿Estás seguro de que deseas eliminar este combo permanentemente?')) {
     try {
       await db.ref(`combos/${id}`).remove();
       mostrarNotificacion('Combo eliminado', 'success');
