@@ -2032,34 +2032,10 @@ function inicializarPrecioTiempoReal() {
 }
 
 // ============================================
-// 🖨️ IMPRIMIR COTIZACIÓN (vista para imprimir)
+// 🖨️ IMPRIMIR Y DESCARGAR PDF DE COTIZACIÓN
 // ============================================
 
-async function imprimirCotizacion() {
-  if (isGeneratingPDF) {
-    mostrarNotificacion('Ya se está generando un PDF, por favor espere.', 'warning');
-    return;
-  }
-  if (cotizacion.length === 0) {
-    mostrarNotificacion('Cotización vacía', 'warning');
-    return;
-  }
-
-  isGeneratingPDF = true;
-  const btn = document.getElementById('generarPDF');
-  let originalBtnHTML = '';
-  const actualizarBtnProgreso = (pct) => {
-    if (!btn) return;
-    btn.innerHTML = `${window.servigacoIcon('settings')} Generando PDF... ${pct}%`;
-    btn.querySelector('.ti')?.classList.add('text-2xl', 'animate-spin');
-  };
-  if (btn) {
-    originalBtnHTML = btn.innerHTML;
-    btn.disabled = true;
-    actualizarBtnProgreso(0);
-  }
-
-  try {
+function construirCotizacionDocumento() {
   const originalTable = document.getElementById('cotizacionTabla');
   if (!originalTable) throw new Error('No se encontró la tabla');
   const tableClone = originalTable.cloneNode(true);
@@ -2228,13 +2204,74 @@ async function imprimirCotizacion() {
     </html>
   `;
 
-  const ventana = window.open('', 'cotizacion', 'width=1200,height=800');
-  if (!ventana) throw new Error('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes e inténtalo de nuevo.');
-  ventana.document.write(html);
-  ventana.document.close();
-  setTimeout(() => {
-    ventana.print();
-  }, 500);
+  return { html, total, descripcionTexto };
+}
+
+function imprimirCotizacion() {
+  if (isGeneratingPDF) {
+    mostrarNotificacion('Espere a que la acción actual termine.', 'warning');
+    return;
+  }
+  if (cotizacion.length === 0) {
+    mostrarNotificacion('Cotización vacía', 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btnImprimirCotizacion');
+  const originalBtnHTML = btn ? btn.innerHTML : '';
+  if (btn) btn.disabled = true;
+
+  try {
+    const { html, total, descripcionTexto } = construirCotizacionDocumento();
+    const ventana = window.open('', 'cotizacion', 'width=1200,height=800');
+    if (!ventana) throw new Error('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes e inténtalo de nuevo.');
+    ventana.document.write(html);
+    ventana.document.close();
+    setTimeout(() => {
+      ventana.print();
+    }, 500);
+
+    registrarLogVenta({
+      tipo: 'General',
+      total: total.toFixed(2),
+      detalle: descripcionTexto
+    });
+  } catch (error) {
+    console.error('Error al preparar impresión:', error);
+    mostrarNotificacion(error.message || 'Error al abrir vista de impresión', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = originalBtnHTML;
+    }
+  }
+}
+
+async function descargarPDFCotizacion() {
+  if (isGeneratingPDF) {
+    mostrarNotificacion('Ya se está generando un PDF, por favor espere.', 'warning');
+    return;
+  }
+  if (cotizacion.length === 0) {
+    mostrarNotificacion('Cotización vacía', 'warning');
+    return;
+  }
+
+  isGeneratingPDF = true;
+  const btn = document.getElementById('generarPDF');
+  const originalBtnHTML = btn ? btn.innerHTML : '';
+  const actualizarBtnProgreso = (pct) => {
+    if (!btn) return;
+    btn.innerHTML = `${window.servigacoIcon('settings')} Generando PDF... ${pct}%`;
+    btn.querySelector('.ti')?.classList.add('text-2xl', 'animate-spin');
+  };
+  if (btn) {
+    btn.disabled = true;
+    actualizarBtnProgreso(0);
+  }
+
+  try {
+    const { html, total, descripcionTexto } = construirCotizacionDocumento();
     const filename = `cotizacion-general-${new Date().getTime()}.pdf`;
     let pdfBlob;
     if (window.ServigacoPdfProgress) {
@@ -2263,6 +2300,7 @@ async function imprimirCotizacion() {
       }
       pdfBlob = await response.blob();
     }
+
     const url = window.URL.createObjectURL(pdfBlob);
     const a = document.createElement('a');
     a.style.display = 'none';
@@ -4404,8 +4442,10 @@ document.addEventListener('DOMContentLoaded', () => {
   inicializarCombos(); // ← NUEVO: Cargar combos al inicio
   inicializarPreciosBooklet();      // ← BOOKLET: Cargar precios desde Firebase
   inicializarEventListenersBooklet(); // ← BOOKLET: Registrar event listeners
-  const btnGenPDF = document.getElementById('generarPDF'); // Botón grande
-  if (btnGenPDF) btnGenPDF.addEventListener('click', imprimirCotizacion);
+  const btnImprimir = document.getElementById('btnImprimirCotizacion');
+  if (btnImprimir) btnImprimir.addEventListener('click', imprimirCotizacion);
+  const btnGenPDF = document.getElementById('generarPDF');
+  if (btnGenPDF) btnGenPDF.addEventListener('click', descargarPDFCotizacion);
 
   console.log('✅ Script inicializado. Escribe "probarConexionFirebase()" en la consola para verificar.');
 });

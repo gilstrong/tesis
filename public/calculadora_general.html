@@ -1583,11 +1583,15 @@
           </div>
         </div>
 
-        <!-- Botón para generar PDF -->
-        <div class="pdf-button-container">
-          <button id="generarPDF" class="w-full py-4 px-6 rounded-xl font-bold text-white text-lg bg-gradient-to-r from-orange-500 via-orange-600 to-orange-700 hover:from-orange-400 hover:to-orange-600 shadow-lg shadow-orange-500/40 transform transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] flex items-center justify-center gap-3 border border-orange-400/20">
+        <!-- Botones para imprimir o descargar PDF -->
+        <div class="pdf-button-container grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" id="btnImprimirCotizacion" class="w-full py-4 px-6 rounded-xl font-bold text-white text-lg bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 shadow-lg shadow-emerald-500/30 transform transition-all duration-300 hover:-translate-y-1 flex items-center justify-center gap-3 border border-emerald-400/20">
+            <span class="text-2xl"><i class="ti ti-printer" aria-hidden="true"></i></span>
+            Imprimir
+          </button>
+          <button type="button" id="generarPDF" class="w-full py-4 px-6 rounded-xl font-bold text-white text-lg bg-gradient-to-r from-orange-500 via-orange-600 to-orange-700 hover:from-orange-400 hover:to-orange-600 shadow-lg shadow-orange-500/40 transform transition-all duration-300 hover:-translate-y-1 flex items-center justify-center gap-3 border border-orange-400/20">
             <span class="text-2xl"><i class="ti ti-file-text" aria-hidden="true"></i></span>
-            Generar PDF de Cotización
+            Descargar PDF
           </button>
         </div>
 
@@ -1984,13 +1988,24 @@
         </div>
 
         <!-- Progreso global de la cola -->
-        <div id="pdfqProgressWrap" class="hidden space-y-2">
-          <div class="flex justify-between items-center">
-            <span id="pdfqProgressLabel" class="text-xs font-mono text-gray-500 dark:text-gray-400">Analizando...</span>
-            <button id="pdfqBtnCancelar" onclick="pdfq_cancelarCola()" class="text-xs font-bold text-red-600 hover:text-red-700 dark:text-red-400 px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"><i class="ti ti-x" aria-hidden="true"></i> Cancelar</button>
-          </div>
-          <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
-            <div id="pdfqProgressBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width:0%"></div>
+        <div id="pdfqProgressWrap" class="hidden" aria-live="polite">
+          <div id="pdfqProgressCard" class="sg-pdf-card sg-pdf-card--inline" role="status" aria-labelledby="pdfqProgressTitle">
+            <div class="sg-pdf-header">
+              <div class="sg-pdf-title-wrap">
+                <span class="sg-pdf-icon" id="pdfqProgressIcon"><i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i></span>
+                <div style="min-width: 0;">
+                  <p class="sg-pdf-title" id="pdfqProgressTitle">Analizando PDFs...</p>
+                  <p class="sg-pdf-stage" id="pdfqProgressLabel">Preparando cola...</p>
+                </div>
+              </div>
+              <div class="sg-pdf-actions">
+                <span class="sg-pdf-percent" id="pdfqProgressPct">0%</span>
+                <button id="pdfqBtnCancelar" onclick="pdfq_cancelarCola()" class="text-xs font-bold text-red-600 hover:text-red-700 dark:text-red-400 px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"><i class="ti ti-x" aria-hidden="true"></i> Cancelar</button>
+              </div>
+            </div>
+            <div class="sg-pdf-track" id="pdfqProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="sg-pdf-fill" id="pdfqProgressBar" style="width:0%"></div>
+            </div>
           </div>
         </div>
 
@@ -2564,10 +2579,37 @@
         return;
       }
 
+      function pdfq_setProgresoUI(pct, stageText, state) {
+        var clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        var card = document.getElementById('pdfqProgressCard');
+        var icon = document.getElementById('pdfqProgressIcon');
+        var label = document.getElementById('pdfqProgressLabel');
+        var pctEl = document.getElementById('pdfqProgressPct');
+        var bar = document.getElementById('pdfqProgressBar');
+        var track = document.getElementById('pdfqProgressTrack');
+        if (card) {
+          card.classList.toggle('is-done', state === 'done');
+          card.classList.toggle('is-error', state === 'error');
+        }
+        if (icon) {
+          if (state === 'done') icon.innerHTML = '<i class="ti ti-circle-check" aria-hidden="true"></i>';
+          else if (state === 'error') icon.innerHTML = '<i class="ti ti-alert-circle" aria-hidden="true"></i>';
+          else icon.innerHTML = '<i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i>';
+        }
+        if (bar) {
+          bar.style.background = '';
+          bar.style.width = clamped + '%';
+        }
+        if (pctEl) pctEl.textContent = clamped + '%';
+        if (track) track.setAttribute('aria-valuenow', String(clamped));
+        if (stageText && label) label.textContent = stageText;
+      }
+
       _PDFQ.procesando = true;
       _PDFQ.cancelar   = false;
 
       document.getElementById('pdfqProgressWrap').classList.remove('hidden');
+      pdfq_setProgresoUI(0, 'Preparando cola de análisis...', 'running');
       pdfq_actualizarBotones();
 
       var pendientes  = _PDFQ.archivos.filter(function (a) { return a.estado === 'pendiente'; });
@@ -2584,21 +2626,20 @@
         item.estado = 'analizando';
         pdfq_actualizarFila(item);
 
-        document.getElementById('pdfqProgressLabel').textContent =
-          'Analizando ' + procesados + ' de ' + totalCola + '...';
-        document.getElementById('pdfqProgressBar').style.width =
-          Math.round(((procesados - 1) / totalCola) * 100) + '%';
+        var pctInicio = totalCola > 0 ? Math.round(((procesados - 1) / totalCola) * 100) : 0;
+        pdfq_setProgresoUI(pctInicio, 'Analizando ' + procesados + ' de ' + totalCola + '...', 'running');
 
         try {
           var resultado = await pdfq_procesarUno(item.file, function (paginaActual, totalPaginasArchivo) {
             // Progreso dentro de la fila (badge "Analizando (pág X/Y)")
             pdfq_actualizarProgresoFila(item.id, paginaActual, totalPaginasArchivo);
             // Progreso dentro de la barra/label general, interpolando entre archivos
-            document.getElementById('pdfqProgressLabel').textContent =
-              'Analizando ' + procesados + ' de ' + totalCola + ' — pág ' + paginaActual + '/' + totalPaginasArchivo + '...';
             var fraccion = ((procesados - 1) + (paginaActual / totalPaginasArchivo)) / totalCola;
-            document.getElementById('pdfqProgressBar').style.width =
-              Math.round(fraccion * 100) + '%';
+            pdfq_setProgresoUI(
+              Math.round(fraccion * 100),
+              'Analizando ' + procesados + ' de ' + totalCola + ' — pág ' + paginaActual + '/' + totalPaginasArchivo + '...',
+              'running'
+            );
           });
           item.estado       = 'completado';
           item.resultado    = resultado;
@@ -2622,15 +2663,17 @@
         pdfq_actualizarFila(item);
         pdfq_actualizarResumen();
 
-        document.getElementById('pdfqProgressBar').style.width =
-          Math.round((procesados / totalCola) * 100) + '%';
+        pdfq_setProgresoUI(Math.round((procesados / totalCola) * 100), null, 'running');
+      }
+
+      if (!_PDFQ.cancelar && totalCola > 0) {
+        pdfq_setProgresoUI(100, '¡Análisis completado (100%)!', 'done');
+        await new Promise(function (r) { setTimeout(r, 450); });
       }
 
       _PDFQ.procesando = false;
       document.getElementById('pdfqProgressWrap').classList.add('hidden');
-      // Restaurar color de la barra (por si se canceló y quedó roja)
-      var _bar = document.getElementById('pdfqProgressBar');
-      if (_bar) _bar.style.background = '';
+      pdfq_setProgresoUI(0, 'Preparando cola...', 'running');
       pdfq_actualizarBotones();
 
       if (_PDFQ.cancelar) {
@@ -2683,10 +2726,12 @@
       if (!_PDFQ.procesando) return;
       _PDFQ.cancelar = true;
       // Feedback visual inmediato al usuario
+      var card = document.getElementById('pdfqProgressCard');
+      var icon = document.getElementById('pdfqProgressIcon');
       var lbl = document.getElementById('pdfqProgressLabel');
-      var bar = document.getElementById('pdfqProgressBar');
+      if (card) card.classList.add('is-error');
+      if (icon) icon.innerHTML = '<i class="ti ti-alert-circle" aria-hidden="true"></i>';
       if (lbl) lbl.textContent = 'Cancelando — esperando página actual...';
-      if (bar) bar.style.background = '#f43f5e'; // rojo para indicar cancelación
       // Notificación inmediata (no esperar a que termine el loop)
       mostrarNotificacion('⏹️ Cancelando análisis...', 'warning');
     }

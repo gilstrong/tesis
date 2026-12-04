@@ -1,0 +1,31 @@
+# Dependencias
+node_modules/
+tesis/node_modules/
+
+# Variables de entorno y credenciales
+.env
+.env.*
+*.env
+serviceAccountKey.json
+service-account*.json
+*firebase-adminsdk*.json
+google-credentials*.json
+credentials.json
+*.key
+*.pem
+*.p12
+
+# Logs y temporales
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+tmp/
+.cache/
+
+# Sistema y editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

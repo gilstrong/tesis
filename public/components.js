@@ -1960,6 +1960,18 @@ if (document.readyState === 'loading') {
             .sg-pdf-card.is-error .sg-pdf-fill {
                 background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%);
             }
+            .sg-pdf-card--inline {
+                box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.12);
+            }
+            html.dark .sg-pdf-card--inline {
+                box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.35);
+            }
+            .sg-pdf-actions {
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+                flex-shrink: 0;
+            }
             @keyframes sgPdfSpin {
                 to { transform: rotate(360deg); }
             }
@@ -2104,6 +2116,9 @@ if (document.readyState === 'loading') {
         async fetchPdfConProgreso(endpoint, payload, options = {}) {
             const title = options.title || 'Generando PDF...';
             const onProgress = options.onProgress;
+            const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 65000;
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
             this.start(title, onProgress);
 
             try {
@@ -2112,7 +2127,8 @@ if (document.readyState === 'loading') {
                 const response = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payload),
+                    signal: controller ? controller.signal : undefined
                 });
 
                 if (!response.ok) {
@@ -2159,11 +2175,22 @@ if (document.readyState === 'loading') {
                 await this.complete('¡PDF generado (100%)!', onProgress);
                 return pdfBlob;
             } catch (error) {
-                this.fail(error.message || 'Error al generar el PDF');
-                throw error;
+                const msg = error && error.name === 'AbortError'
+                    ? 'Tiempo de espera agotado al generar el PDF. Inténtalo de nuevo.'
+                    : (error.message || 'Error al generar el PDF');
+                this.fail(msg);
+                throw (error && error.name === 'AbortError' ? new Error(msg) : error);
+            } finally {
+                if (timeoutId) clearTimeout(timeoutId);
             }
         }
     };
+
+    if (document.head) {
+        injectStyles();
+    } else {
+        document.addEventListener('DOMContentLoaded', injectStyles, { once: true });
+    }
 
     window.ServigacoPdfProgress = ServigacoPdfProgress;
 })();

@@ -7,6 +7,8 @@ const path = require('path');
 let browser = null;
 let browserLaunchingPromise = null;
 let logoBase64Cache = null;
+let firmaBase64Cache = null;
+let selloBase64Cache = null;
 
 // Configuración de argumentos para entornos serverless y contenedores (Render/Linux/Windows)
 const puppeteerArgs = [
@@ -76,18 +78,23 @@ const closeBrowser = async () => {
     }
 };
 
-// Cargar Logo en memoria una sola vez al inicio del módulo
-(() => {
+// Cargar Logo, Firma y Sello en memoria una sola vez al inicio del módulo
+function loadPublicAssetBase64(filename, mimeType) {
     try {
-        const logoPath = path.resolve(__dirname, '../public/logo.webp');
-        if (fs.existsSync(logoPath)) {
-            const bitmap = fs.readFileSync(logoPath);
-            logoBase64Cache = `data:image/webp;base64,${bitmap.toString('base64')}`;
+        const assetPath = path.resolve(__dirname, '../public', filename);
+        if (fs.existsSync(assetPath)) {
+            const bitmap = fs.readFileSync(assetPath);
+            return `data:${mimeType};base64,${bitmap.toString('base64')}`;
         }
     } catch (e) {
-        console.warn('⚠️ Advertencia: No se pudo precargar el logo en base64:', e.message);
+        console.warn(`⚠️ Advertencia: No se pudo precargar ${filename} en base64:`, e.message);
     }
-})();
+    return null;
+}
+
+logoBase64Cache = loadPublicAssetBase64('logo.webp', 'image/webp');
+firmaBase64Cache = loadPublicAssetBase64('firma.png', 'image/png');
+selloBase64Cache = loadPublicAssetBase64('sello.png', 'image/png');
 
 /**
  * Analiza un archivo PDF en memoria y devuelve estadísticas de color y blanco/negro.
@@ -396,6 +403,7 @@ const generarPDF = async (req, res) => {
             const filename = data.filename || 'documento.pdf';
             res.set({
                 'Content-Type': 'application/pdf',
+                'Content-Length': String(pdfBuffer.length),
                 'Content-Disposition': `attachment; filename="${filename}"`
             });
             return res.end(pdfBuffer);
@@ -403,6 +411,8 @@ const generarPDF = async (req, res) => {
 
         // MODO 2: DATOS JSON
         const logoSrc = logoBase64Cache;
+        const firmaSrc = firmaBase64Cache;
+        const selloSrc = selloBase64Cache;
         const {
             ncf,
             fecha,
@@ -416,134 +426,164 @@ const generarPDF = async (req, res) => {
             total
         } = normalizarDatosFacturaPDF(data);
 
+        const formatMoneyPdf = (val) =>
+            round2Pdf(val).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
         const rows = listaItems.map((item, i) => `
             <tr class="${i % 2 === 0 ? 'bg-gray' : ''}">
-                <td class="col-desc">
-                    <div class="item-name">${escapeHtmlPdf(item.nombre || 'Item')}</div>
-                    <div class="item-desc">${escapeHtmlPdf(item.descripcion || '')}</div>
-                </td>
+                <td><div class="item-name">${escapeHtmlPdf(item.nombre || 'Item')}</div></td>
+                <td><div class="item-desc">${escapeHtmlPdf(item.descripcion || '')}</div></td>
                 <td class="col-center">${item.cantidad || 0}</td>
-                <td class="col-right">RD$ ${parseFloat(item.precioUnitario || 0).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                <td class="col-right font-bold">RD$ ${parseFloat(item.precio || 0).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td class="col-right">RD$${formatMoneyPdf(item.precioUnitario || 0)}</td>
+                <td class="col-right font-bold">RD$${formatMoneyPdf(item.precio || 0)}</td>
             </tr>
         `).join('');
 
         const descuentoHTML = descuento > 0 ? `
-            <tr class="tax-row">
-                <td class="label">Descuento:</td>
-                <td class="value">-RD$ ${parseFloat(descuento).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-            </tr>
+            <div class="totals-row">
+                <span>Descuento:</span>
+                <span>-RD$${formatMoneyPdf(descuento)}</span>
+            </div>
         ` : '';
 
         const impuestosHTML = impuestos.map(imp => `
-            <tr class="tax-row">
-                <td class="label">${escapeHtmlPdf(imp.nombre)}:</td>
-                <td class="value">RD$ ${parseFloat(imp.monto || 0).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-            </tr>
+            <div class="totals-row">
+                <span>${escapeHtmlPdf(imp.nombre)}:</span>
+                <span>RD$${formatMoneyPdf(imp.monto || 0)}</span>
+            </div>
         `).join('');
 
         const htmlContent = `
         <!DOCTYPE html>
-        <html>
+        <html lang="es">
         <head>
             <meta charset="UTF-8">
             <style>
                 @page { margin: 0; size: A4; }
-                body { 
-                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
-                    color: #333; 
-                    font-size: 14px; 
-                    line-height: 1.4; 
+                body {
+                    font-family: Arial, 'Segoe UI', Tahoma, sans-serif;
+                    color: #333;
+                    font-size: 13px;
+                    line-height: 1.45;
                     margin: 0;
-                    padding: 40px; 
+                    padding: 40px;
                     background: #fff;
                 }
-                .header-container { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; border-bottom: 2px solid #2563eb; padding-bottom: 20px; }
-                .company-info h1 { margin: 0; font-size: 22px; color: #2563eb; text-transform: uppercase; letter-spacing: 1px; }
-                .company-info p { margin: 5px 0 0; font-size: 12px; color: #666; }
-                .logo-img { height: 70px; width: auto; object-fit: contain; }
-                .invoice-details { text-align: right; }
-                .invoice-title { font-size: 32px; font-weight: 900; color: #1e293b; margin: 0 0 5px 0; letter-spacing: -1px; }
-                .meta-item { margin-bottom: 3px; }
-                .meta-label { font-weight: bold; color: #64748b; font-size: 11px; text-transform: uppercase; margin-right: 5px; }
-                .meta-value { font-weight: bold; color: #333; font-size: 13px; }
-                .client-box { background-color: #f8fafc; border-radius: 6px; padding: 15px; margin-bottom: 30px; border: 1px solid #e2e8f0; }
-                .client-label { font-size: 10px; font-weight: bold; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
-                .client-name { font-size: 16px; font-weight: bold; color: #0f172a; margin-bottom: 2px; }
-                .client-meta { font-size: 12px; color: #475569; }
-                table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
-                th { background-color: #1e293b; color: #fff; text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
-                td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; vertical-align: top; }
+                .header {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: flex-start;
+                    margin-bottom: 32px;
+                    border-bottom: 2px solid #2563eb;
+                    padding-bottom: 18px;
+                    gap: 20px;
+                }
+                .company-brand { display: flex; align-items: center; gap: 14px; }
+                .logo-img { height: 58px; width: auto; object-fit: contain; }
+                .company-info h1 { color: #1e3a8a; margin: 0 0 4px 0; font-size: 24px; }
+                .company-info p { margin: 2px 0; font-size: 12px; color: #64748b; }
+                .invoice-info { text-align: right; }
+                .invoice-info h2 { color: #ea580c; margin: 0 0 8px 0; font-size: 17px; text-transform: uppercase; }
+                .invoice-info p { margin: 3px 0; font-size: 13px; font-weight: bold; color: #1e293b; }
+                .invoice-valid { color: #64748b !important; font-size: 11px !important; font-weight: 600 !important; margin-top: 5px !important; }
+                .client-box {
+                    background: #f8fafc;
+                    padding: 14px 16px;
+                    border-radius: 8px;
+                    border: 1px solid #e2e8f0;
+                    margin-bottom: 24px;
+                }
+                .client-box h3 { margin: 0 0 8px 0; font-size: 12px; color: #64748b; text-transform: uppercase; }
+                .client-box p { margin: 4px 0; font-weight: bold; font-size: 14px; color: #0f172a; }
+                table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+                th { background: #1e3a8a; color: #fff; padding: 10px 12px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+                td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12.5px; vertical-align: top; }
                 .bg-gray { background-color: #f8fafc; }
-                .col-desc { width: 50%; }
                 .col-center { text-align: center; }
-                .col-right { text-align: right; }
-                .item-name { font-weight: 600; color: #333; }
-                .item-desc { font-size: 11px; color: #666; margin-top: 2px; }
+                .col-right { text-align: right; white-space: nowrap; }
+                .item-name { font-weight: 700; color: #0f172a; }
+                .item-desc { color: #475569; font-size: 12px; }
                 .font-bold { font-weight: 700; }
-                .totals-container { display: flex; justify-content: flex-end; }
-                .totals-table { width: 280px; border-collapse: collapse; }
-                .totals-table td { padding: 6px 0; border: none; }
-                .totals-table .label { text-align: left; font-weight: 600; color: #64748b; }
-                .totals-table .value { text-align: right; font-weight: 600; color: #333; }
-                .totals-table .total-row td { border-top: 2px solid #1e293b; padding-top: 12px; padding-bottom: 0; }
-                .total-final-label { font-size: 14px; font-weight: 900; color: #1e293b; }
-                .total-final-value { font-size: 18px; font-weight: 900; color: #2563eb; }
-                .footer { position: fixed; bottom: 40px; left: 40px; right: 40px; text-align: center; font-size: 10px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 15px; }
+                .totals-wrap { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+                .totals { width: 310px; }
+                .totals-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed #cbd5e1; font-size: 13px; }
+                .totals-row.final { border-bottom: none; border-top: 2px solid #1e3a8a; margin-top: 8px; padding-top: 10px; font-size: 17px; color: #1e3a8a; }
+                .firma-sello {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: flex-end;
+                    margin-top: 46px;
+                    padding-top: 20px;
+                    border-top: 1px solid #e2e8f0;
+                    gap: 40px;
+                    page-break-inside: avoid;
+                }
+                .firma-sello .bloque { text-align: center; flex: 1; }
+                .firma-sello img { max-height: 86px; max-width: 170px; object-fit: contain; display: block; margin: 0 auto 6px auto; }
+                .firma-sello .linea { border-top: 1px solid #64748b; margin-top: 4px; padding-top: 4px; font-size: 11px; color: #64748b; }
+                .footer { margin-top: 32px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 14px; }
             </style>
         </head>
         <body>
-            <div class="header-container">
-                <div class="company-info">
-                    ${logoSrc ? `<img src="${logoSrc}" class="logo-img"/>` : '<h1>SERVICIOS</h1>'}
-                    <p>
-                        <strong>CENTRO DE COPIADO S & C, SRL</strong><br>
-                        RNC: 131-27958-9<br>
-                        Av. Independencia esq. Héroes de Luperón
-                    </p>
+            <div class="header">
+                <div class="company-brand">
+                    ${logoSrc ? `<img src="${logoSrc}" class="logo-img" alt="Logo ServiGaco"/>` : ''}
+                    <div class="company-info">
+                        <h1>ServiGaco</h1>
+                        <p><strong>CENTRO DE COPIADO S &amp; C, SRL</strong></p>
+                        <p>RNC: 131-27958-9 &bull; Tel: (809) 682-1075</p>
+                        <p>Av. Independencia esq. Héroes de Luperón, Santo Domingo</p>
+                    </div>
                 </div>
-                <div class="invoice-details">
-                    <h1 class="invoice-title">${escapeHtmlPdf(tituloDocumento || 'FACTURA')}</h1>
-                    <div class="meta-item"><span class="meta-label">NCF:</span><span class="meta-value" style="color: #2563eb;">${escapeHtmlPdf(ncf || 'N/A')}</span></div>
-                    <div class="meta-item"><span class="meta-label">Fecha:</span><span class="meta-value">${escapeHtmlPdf(fecha)}</span></div>
-                    <div class="meta-item"><span class="meta-label">Condición:</span><span class="meta-value" style="text-transform: capitalize;">${escapeHtmlPdf(condicion || 'Contado')}</span></div>
+                <div class="invoice-info">
+                    <h2>${escapeHtmlPdf(tituloDocumento || 'FACTURA')}</h2>
+                    <p>NCF: <span style="color: #2563eb;">${escapeHtmlPdf(ncf || 'N/A')}</span></p>
+                    <p>Fecha: ${escapeHtmlPdf(fecha)}</p>
+                    <p style="font-size: 12px; font-weight: 600; color: #475569;">Condición: <span style="text-transform: capitalize;">${escapeHtmlPdf(condicion || 'Contado')}</span></p>
+                    <p class="invoice-valid">Válida hasta: 31/12/2026</p>
                 </div>
             </div>
 
             <div class="client-box">
-                <div class="client-label">Facturado a:</div>
-                <div class="client-name">${escapeHtmlPdf(datosCliente.nombre || 'Cliente General')}</div>
-                <div class="client-meta">RNC/Cédula: ${escapeHtmlPdf(datosCliente.rnc || 'N/A')} • Tel: ${escapeHtmlPdf(datosCliente.telefono || 'N/A')}</div>
+                <h3>Datos del Cliente</h3>
+                <p>Razón Social: <span style="color: #1e3a8a;">${escapeHtmlPdf(datosCliente.nombre || 'Cliente General')}</span></p>
+                <p style="font-size: 13px; color: #334155;">RNC / Cédula: ${escapeHtmlPdf(datosCliente.rnc || 'N/A')} &bull; Tel: ${escapeHtmlPdf(datosCliente.telefono || 'N/A')}</p>
             </div>
 
             <table>
                 <thead>
                     <tr>
-                        <th class="col-desc">Descripción</th>
+                        <th>Servicio</th>
+                        <th>Descripción</th>
                         <th class="col-center">Cant.</th>
-                        <th class="col-right">Precio</th>
+                        <th class="col-right">Precio Unit.</th>
                         <th class="col-right">Total</th>
                     </tr>
                 </thead>
                 <tbody>${rows}</tbody>
             </table>
 
-            <div class="totals-container">
-                <table class="totals-table">
-                    <tr>
-                        <td class="label">Subtotal:</td>
-                        <td class="value">RD$ ${round2Pdf(subtotal).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                    </tr>
+            <div class="totals-wrap">
+                <div class="totals">
+                    <div class="totals-row"><span>Subtotal:</span><span>RD$${formatMoneyPdf(subtotal)}</span></div>
                     ${descuentoHTML}
                     ${impuestosHTML}
-                    <tr class="total-row">
-                        <td class="total-final-label">TOTAL:</td>
-                        <td class="total-final-value">RD$ ${round2Pdf(total).toLocaleString('es-DO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-                    </tr>
-                </table>
+                    <div class="totals-row final"><strong>TOTAL:</strong><strong>RD$${formatMoneyPdf(total)}</strong></div>
+                </div>
             </div>
 
-            <div class="footer">Documento generado electrónicamente por ServiGaco System.</div>
+            <div class="firma-sello">
+                <div class="bloque">
+                    ${firmaSrc ? `<img src="${firmaSrc}" alt="Firma autorizada"/>` : ''}
+                    <div class="linea">Firma Autorizada</div>
+                </div>
+                <div class="bloque">
+                    ${selloSrc ? `<img src="${selloSrc}" alt="Sello de la empresa"/>` : ''}
+                    <div class="linea">Sello de la Empresa</div>
+                </div>
+            </div>
+
+            <div class="footer">Gracias por preferirnos. Factura generada electrónicamente por ServiGaco.</div>
         </body>
         </html>
         `;
@@ -566,6 +606,7 @@ const generarPDF = async (req, res) => {
 
         res.set({
             'Content-Type': 'application/pdf',
+            'Content-Length': String(pdfBuffer.length),
             'Content-Disposition': `attachment; filename="${downloadName}"`
         });
         res.end(pdfBuffer);
@@ -589,5 +630,6 @@ module.exports = {
     generarPDF,
     analizarPDF,
     initBrowser,
-    closeBrowser
+    closeBrowser,
+    normalizarDatosFacturaPDF
 };

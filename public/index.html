@@ -643,13 +643,21 @@
           <span id="pdfErrorMsg" class="text-sm font-medium">Error al procesar.</span>
         </div>
         <!-- Progress -->
-        <div id="pdfProgressWrap" class="hidden space-y-2">
-          <div class="flex justify-between text-xs font-mono text-gray-500 dark:text-gray-400">
-            <span id="pdfProgressLabel">Analizando...</span>
-            <span id="pdfProgressPct">0%</span>
-          </div>
-          <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
-            <div id="pdfProgressBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        <div id="pdfProgressWrap" class="hidden" aria-live="polite">
+          <div id="pdfProgressCard" class="sg-pdf-card sg-pdf-card--inline" role="status" aria-labelledby="pdfProgressTitle">
+            <div class="sg-pdf-header">
+              <div class="sg-pdf-title-wrap">
+                <span class="sg-pdf-icon" id="pdfProgressIcon"><i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i></span>
+                <div style="min-width: 0;">
+                  <p class="sg-pdf-title" id="pdfProgressTitle">Analizando PDF...</p>
+                  <p class="sg-pdf-stage" id="pdfProgressLabel">Preparando archivo...</p>
+                </div>
+              </div>
+              <span class="sg-pdf-percent" id="pdfProgressPct">0%</span>
+            </div>
+            <div class="sg-pdf-track" id="pdfProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="sg-pdf-fill" id="pdfProgressBar" style="width: 0%"></div>
+            </div>
           </div>
         </div>
         <!-- Process Button -->
@@ -944,19 +952,57 @@
   
   // ── Progreso ──────────────────────────────────────────────────────────────────
   function pdfMostrarProgreso() {
-    document.getElementById('pdfProgressWrap').classList.remove('hidden');
+    var wrap = document.getElementById('pdfProgressWrap');
+    var card = document.getElementById('pdfProgressCard');
+    var icon = document.getElementById('pdfProgressIcon');
+    var title = document.getElementById('pdfProgressTitle');
+    var label = document.getElementById('pdfProgressLabel');
+    var pct = document.getElementById('pdfProgressPct');
+    var bar = document.getElementById('pdfProgressBar');
+    var track = document.getElementById('pdfProgressTrack');
+    if (card) card.classList.remove('is-done', 'is-error');
+    if (icon) icon.innerHTML = '<i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i>';
+    if (title) title.textContent = _PDF.archivo ? ('Analizando ' + _PDF.archivo.name) : 'Analizando PDF...';
+    if (label) label.textContent = 'Preparando documento...';
+    if (pct) pct.textContent = '0%';
+    if (bar) bar.style.width = '0%';
+    if (track) track.setAttribute('aria-valuenow', '0');
+    if (wrap) wrap.classList.remove('hidden');
   }
   
   function pdfOcultarProgreso() {
-    document.getElementById('pdfProgressWrap').classList.add('hidden');
+    var wrap = document.getElementById('pdfProgressWrap');
+    if (wrap) wrap.classList.add('hidden');
   }
   
   function pdfActualizarProgreso(actual, total) {
     var pct = total > 0 ? Math.round((actual / total) * 100) : 0;
-    document.getElementById('pdfProgressBar').style.width = pct + '%';
-    document.getElementById('pdfProgressPct').textContent = pct + '%';
-    document.getElementById('pdfProgressLabel').textContent =
-      'Analizando página ' + actual + ' de ' + total + '...';
+    var bar = document.getElementById('pdfProgressBar');
+    var pctEl = document.getElementById('pdfProgressPct');
+    var labelEl = document.getElementById('pdfProgressLabel');
+    var track = document.getElementById('pdfProgressTrack');
+    if (bar) bar.style.width = pct + '%';
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (track) track.setAttribute('aria-valuenow', String(pct));
+    if (labelEl) labelEl.textContent = 'Analizando página ' + actual + ' de ' + total + '...';
+  }
+
+  function pdfCompletarProgreso() {
+    var card = document.getElementById('pdfProgressCard');
+    var icon = document.getElementById('pdfProgressIcon');
+    var label = document.getElementById('pdfProgressLabel');
+    var pctEl = document.getElementById('pdfProgressPct');
+    var bar = document.getElementById('pdfProgressBar');
+    var track = document.getElementById('pdfProgressTrack');
+    if (card) {
+      card.classList.remove('is-error');
+      card.classList.add('is-done');
+    }
+    if (icon) icon.innerHTML = '<i class="ti ti-circle-check" aria-hidden="true"></i>';
+    if (bar) bar.style.width = '100%';
+    if (pctEl) pctEl.textContent = '100%';
+    if (track) track.setAttribute('aria-valuenow', '100');
+    if (label) label.textContent = '¡Análisis completado (100%)!';
   }
   
   // ── Error ─────────────────────────────────────────────────────────────────────
@@ -1038,11 +1084,17 @@
       }
   
       // Mostrar resultado final
+      pdfCompletarProgreso();
       pdfActualizarContadores(totalPaginas, paginasColor, paginasBN, true);
       document.getElementById('pdfResults').classList.remove('hidden');
-  
+      await new Promise(function(r) { setTimeout(r, 450); });
+
     } catch (err) {
       console.error('[AnalizadorPDF]', err);
+      var cardErr = document.getElementById('pdfProgressCard');
+      var iconErr = document.getElementById('pdfProgressIcon');
+      if (cardErr) cardErr.classList.add('is-error');
+      if (iconErr) iconErr.innerHTML = '<i class="ti ti-alert-circle" aria-hidden="true"></i>';
       pdfMostrarError('No se pudo procesar el PDF. ¿Está protegido con contraseña?');
     } finally {
       _PDF.procesando = false;
