@@ -1989,33 +1989,22 @@
 
         <!-- Progreso global de la cola -->
         <div id="pdfqProgressWrap" class="hidden" aria-live="polite">
-          <div id="pdfqProgressCard" class="sg-pdf-card sg-pdf-card--inline is-active" role="status" aria-labelledby="pdfqProgressTitle">
-            <div class="sg-loader-wrapper">
-              <div class="sg-loader-top">
-                <div class="loader" id="pdfqProgressIcon">
-                  <svg class="loader-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </div>
-                <p class="sg-pdf-title" id="pdfqProgressTitle">Analizando PDFs...</p>
-              </div>
-              <div class="sg-loading-area">
-                <div class="sg-mouse" id="pdfqProgressMouse" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
-                    <path d="M5 3l14 9-6.5 1.8L9 20z"></path>
-                  </svg>
-                </div>
-                <div class="loading-bar" id="pdfqProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                  <div class="progress-bar" id="pdfqProgressBar" style="width:0%"></div>
+          <div id="pdfqProgressCard" class="sg-pdf-card sg-pdf-card--inline" role="status" aria-labelledby="pdfqProgressTitle">
+            <div class="sg-pdf-header">
+              <div class="sg-pdf-title-wrap">
+                <span class="sg-pdf-icon" id="pdfqProgressIcon"><i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i></span>
+                <div style="min-width: 0;">
+                  <p class="sg-pdf-title" id="pdfqProgressTitle">Analizando PDFs...</p>
+                  <p class="sg-pdf-stage" id="pdfqProgressLabel">Preparando cola...</p>
                 </div>
               </div>
-              <div class="status">
-                <div class="state" id="pdfqProgressLabel">Preparando cola...</div>
-                <div class="sg-pdf-actions">
-                  <div class="percentage" id="pdfqProgressPct">0%</div>
-                  <button id="pdfqBtnCancelar" onclick="pdfq_cancelarCola()" class="text-xs font-bold text-red-600 hover:text-red-700 dark:text-red-400 px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"><i class="ti ti-x" aria-hidden="true"></i> Cancelar</button>
-                </div>
+              <div class="sg-pdf-actions">
+                <span class="sg-pdf-percent" id="pdfqProgressPct">0%</span>
+                <button id="pdfqBtnCancelar" onclick="pdfq_cancelarCola()" class="text-xs font-bold text-red-600 hover:text-red-700 dark:text-red-400 px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"><i class="ti ti-x" aria-hidden="true"></i> Cancelar</button>
               </div>
+            </div>
+            <div class="sg-pdf-track" id="pdfqProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="sg-pdf-fill" id="pdfqProgressBar" style="width:0%"></div>
             </div>
           </div>
         </div>
@@ -2598,22 +2587,18 @@
         var pctEl = document.getElementById('pdfqProgressPct');
         var bar = document.getElementById('pdfqProgressBar');
         var track = document.getElementById('pdfqProgressTrack');
-        var mouse = document.getElementById('pdfqProgressMouse');
         if (card) {
-          card.classList.toggle('is-active', state === 'running');
           card.classList.toggle('is-done', state === 'done');
           card.classList.toggle('is-error', state === 'error');
         }
         if (icon) {
-          if (state === 'error') icon.innerHTML = '<svg class="loader-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-          else icon.innerHTML = '<svg class="loader-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+          if (state === 'done') icon.innerHTML = '<i class="ti ti-circle-check" aria-hidden="true"></i>';
+          else if (state === 'error') icon.innerHTML = '<i class="ti ti-alert-circle" aria-hidden="true"></i>';
+          else icon.innerHTML = '<i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i>';
         }
         if (bar) {
           bar.style.background = '';
           bar.style.width = clamped + '%';
-        }
-        if (mouse) {
-          mouse.style.left = state === 'done' ? '' : (Math.max(4, Math.min(92, clamped)) + '%');
         }
         if (pctEl) pctEl.textContent = clamped + '%';
         if (track) track.setAttribute('aria-valuenow', String(clamped));
@@ -2683,7 +2668,7 @@
 
       if (!_PDFQ.cancelar && totalCola > 0) {
         pdfq_setProgresoUI(100, '¡Análisis completado (100%)!', 'done');
-        await new Promise(function (r) { setTimeout(r, 1500); });
+        await new Promise(function (r) { setTimeout(r, 450); });
       }
 
       _PDFQ.procesando = false;
@@ -2744,11 +2729,8 @@
       var card = document.getElementById('pdfqProgressCard');
       var icon = document.getElementById('pdfqProgressIcon');
       var lbl = document.getElementById('pdfqProgressLabel');
-      if (card) {
-        card.classList.remove('is-active');
-        card.classList.add('is-error');
-      }
-      if (icon) icon.innerHTML = '<svg class="loader-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+      if (card) card.classList.add('is-error');
+      if (icon) icon.innerHTML = '<i class="ti ti-alert-circle" aria-hidden="true"></i>';
       if (lbl) lbl.textContent = 'Cancelando — esperando página actual...';
       // Notificación inmediata (no esperar a que termine el loop)
       mostrarNotificacion('⏹️ Cancelando análisis...', 'warning');
