@@ -644,19 +644,30 @@
         </div>
         <!-- Progress -->
         <div id="pdfProgressWrap" class="hidden" aria-live="polite">
-          <div id="pdfProgressCard" class="sg-pdf-card sg-pdf-card--inline" role="status" aria-labelledby="pdfProgressTitle">
-            <div class="sg-pdf-header">
-              <div class="sg-pdf-title-wrap">
-                <span class="sg-pdf-icon" id="pdfProgressIcon"><i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i></span>
-                <div style="min-width: 0;">
-                  <p class="sg-pdf-title" id="pdfProgressTitle">Analizando PDF...</p>
-                  <p class="sg-pdf-stage" id="pdfProgressLabel">Preparando archivo...</p>
+          <div id="pdfProgressCard" class="sg-pdf-card sg-pdf-card--inline is-active" role="status" aria-labelledby="pdfProgressTitle">
+            <div class="sg-loader-wrapper">
+              <div class="sg-loader-top">
+                <div class="loader" id="pdfProgressIcon">
+                  <svg class="loader-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </div>
+                <p class="sg-pdf-title" id="pdfProgressTitle">Analizando PDF...</p>
+              </div>
+              <div class="sg-loading-area">
+                <div class="sg-mouse" id="pdfProgressMouse" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+                    <path d="M5 3l14 9-6.5 1.8L9 20z"></path>
+                  </svg>
+                </div>
+                <div class="loading-bar" id="pdfProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div class="progress-bar" id="pdfProgressBar" style="width: 0%"></div>
                 </div>
               </div>
-              <span class="sg-pdf-percent" id="pdfProgressPct">0%</span>
-            </div>
-            <div class="sg-pdf-track" id="pdfProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <div class="sg-pdf-fill" id="pdfProgressBar" style="width: 0%"></div>
+              <div class="status">
+                <div class="state" id="pdfProgressLabel">Preparando...</div>
+                <div class="percentage" id="pdfProgressPct">0%</div>
+              </div>
             </div>
           </div>
         </div>
@@ -960,13 +971,20 @@
     var pct = document.getElementById('pdfProgressPct');
     var bar = document.getElementById('pdfProgressBar');
     var track = document.getElementById('pdfProgressTrack');
-    if (card) card.classList.remove('is-done', 'is-error');
-    if (icon) icon.innerHTML = '<i class="ti ti-loader-2 sg-pdf-spin" aria-hidden="true"></i>';
+    var mouse = document.getElementById('pdfProgressMouse');
+    if (card) {
+      card.classList.remove('is-done', 'is-error');
+      card.classList.add('is-active');
+    }
+    if (icon) {
+      icon.innerHTML = '<svg class="loader-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    }
     if (title) title.textContent = _PDF.archivo ? ('Analizando ' + _PDF.archivo.name) : 'Analizando PDF...';
-    if (label) label.textContent = 'Preparando documento...';
+    if (label) label.textContent = 'Cargando...';
     if (pct) pct.textContent = '0%';
     if (bar) bar.style.width = '0%';
     if (track) track.setAttribute('aria-valuenow', '0');
+    if (mouse) mouse.style.left = '6%';
     if (wrap) wrap.classList.remove('hidden');
   }
   
@@ -981,28 +999,30 @@
     var pctEl = document.getElementById('pdfProgressPct');
     var labelEl = document.getElementById('pdfProgressLabel');
     var track = document.getElementById('pdfProgressTrack');
+    var mouse = document.getElementById('pdfProgressMouse');
     if (bar) bar.style.width = pct + '%';
     if (pctEl) pctEl.textContent = pct + '%';
     if (track) track.setAttribute('aria-valuenow', String(pct));
-    if (labelEl) labelEl.textContent = 'Analizando página ' + actual + ' de ' + total + '...';
+    if (labelEl) labelEl.textContent = 'Pág ' + actual + ' de ' + total;
+    if (mouse) mouse.style.left = Math.max(4, Math.min(92, pct)) + '%';
   }
 
   function pdfCompletarProgreso() {
     var card = document.getElementById('pdfProgressCard');
-    var icon = document.getElementById('pdfProgressIcon');
     var label = document.getElementById('pdfProgressLabel');
     var pctEl = document.getElementById('pdfProgressPct');
     var bar = document.getElementById('pdfProgressBar');
     var track = document.getElementById('pdfProgressTrack');
+    var mouse = document.getElementById('pdfProgressMouse');
     if (card) {
-      card.classList.remove('is-error');
+      card.classList.remove('is-error', 'is-active');
       card.classList.add('is-done');
     }
-    if (icon) icon.innerHTML = '<i class="ti ti-circle-check" aria-hidden="true"></i>';
     if (bar) bar.style.width = '100%';
     if (pctEl) pctEl.textContent = '100%';
     if (track) track.setAttribute('aria-valuenow', '100');
-    if (label) label.textContent = '¡Análisis completado (100%)!';
+    if (label) label.textContent = 'Completado';
+    if (mouse) mouse.style.left = '';
   }
   
   // ── Error ─────────────────────────────────────────────────────────────────────
@@ -1093,8 +1113,11 @@
       console.error('[AnalizadorPDF]', err);
       var cardErr = document.getElementById('pdfProgressCard');
       var iconErr = document.getElementById('pdfProgressIcon');
-      if (cardErr) cardErr.classList.add('is-error');
-      if (iconErr) iconErr.innerHTML = '<i class="ti ti-alert-circle" aria-hidden="true"></i>';
+      if (cardErr) {
+        cardErr.classList.remove('is-active');
+        cardErr.classList.add('is-error');
+      }
+      if (iconErr) iconErr.innerHTML = '<svg class="loader-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
       pdfMostrarError('No se pudo procesar el PDF. ¿Está protegido con contraseña?');
     } finally {
       _PDF.procesando = false;
