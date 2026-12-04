@@ -2372,20 +2372,6 @@ async function guardarCotizacionActual() { // ESTA FUNCIÓN AHORA SOLO CREA NUEV
     actualizarCotizacion(); // Actualiza la UI (esto ocultará "Guardar" y mostrará "Guardar Cambios")
     mostrarNotificacion(`✅ Cotización guardada`, "success");
 
-    // ── Sincronización con Notion (segundo plano) ──────────────────────────────
-    if (window.NotionSync) {
-      const datosNotion = {
-        nombre:       paqueteDeDatos.nombre,
-        idCotizacion: newRef.key,
-        total:        paqueteDeDatos.total,
-        descripcion:  paqueteDeDatos.descripcion,
-        fecha:        paqueteDeDatos.fecha,
-        firebaseId:   newRef.key
-      };
-      window.NotionSync.syncGeneral(datosNotion, newRef.key);
-    }
-    // ── Fin Notion ─────────────────────────────────────────────────────────────
-
   } catch (error) {
     console.error("❌ Error:", error);
     mostrarNotificacion("Error al guardar: " + error.message, "error");
@@ -2984,24 +2970,6 @@ async function generarFacturaFinal() {
     
     // Opcional: Recargar lista
     abrirModalCotizaciones();
-
-    // ── Sincronización con Notion (segundo plano) ──────────────────────────────
-    if (window.NotionSync) {
-      const datosNotionFactura = {
-        razon_social:      factura.razon_social || nombre,
-        rnc_cliente:       factura.rnc_cliente || rnc,
-        ncf:               ncfCompleto,
-        total:             factura.total,
-        itbis:             datosFactura.impuesto,
-        subtotal:          datosFactura.subtotal,
-        tipo_ncf:          tipoNCF,
-        estado:            'activa',
-        fecha_facturacion: factura.fecha_facturacion,
-        firebaseId:        facturaRef.key
-      };
-      window.NotionSync.syncFactura(datosNotionFactura, facturaRef.key);
-    }
-    // ── Fin Notion ─────────────────────────────────────────────────────────────
 
   } catch (error) {
     console.error('Error facturando:', error);

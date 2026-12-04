@@ -341,8 +341,10 @@ class ServigacoAIChat extends HTMLElement {
             @keyframes pulse { 0%, 100% { transform: scale(0.92); opacity: 0.85; } 50% { transform: scale(1.05); opacity: 1; } }
             @media (prefers-reduced-motion: reduce) { .notif-dot { animation: none; } }
             @media (max-width: 640px) {
-                #chat-bubble { bottom: 84px; right: 16px; width: 48px; height: 48px; font-size: 22px; }
-                #chat-panel { bottom: 140px; right: 12px; width: calc(100vw - 24px); max-width: 360px; }
+                #chat-bubble { bottom: 16px; right: 14px; width: 46px; height: 46px; font-size: 21px; }
+                body.tesis-page #chat-bubble { bottom: 82px; }
+                #chat-panel { bottom: 72px; right: 12px; width: calc(100vw - 24px); max-width: 360px; }
+                body.tesis-page #chat-panel { bottom: 138px; }
             }
         </style>
 
@@ -1739,6 +1741,17 @@ function initLiquidGlassButtons() {
                 }
             }
             button.lg-glass-control:active:not(:disabled) { transform: scale(.97); }
+            button.lg-glass-control:disabled {
+                opacity: 0.45 !important;
+                cursor: not-allowed !important;
+                box-shadow: none !important;
+                filter: none !important;
+                transform: none !important;
+            }
+            button.lg-glass-control:disabled::before,
+            button.lg-glass-control:disabled::after {
+                display: none !important;
+            }
             @media (max-width: 480px) {
                 button.lg-glass-control { -webkit-backdrop-filter: blur(5px) saturate(1.25) !important; backdrop-filter: blur(5px) saturate(1.25) !important; }
             }
@@ -1750,7 +1763,7 @@ function initLiquidGlassButtons() {
     }
 
     const applyGlassClass = (root) => {
-        root.querySelectorAll('button:not(.lg-glass-control)').forEach((button) => button.classList.add('lg-glass-control'));
+        root.querySelectorAll('button:not(.lg-glass-control):not(.sg-live-trigger)').forEach((button) => button.classList.add('lg-glass-control'));
     };
 
     applyGlassClass(document);

@@ -12,7 +12,6 @@ const { DEFAULTS: DEFAULT_PRICE_CATALOG, buildCatalog, validate: validatePriceCa
 const { admin, db } = require('./config/firebase');
 
 const pdfController = require('./controllers/pdfController');
-const notionService = require('./services/notionService');
 
 const app = express();
 // Confiar en el proxy (1 nivel para Render/proxies inversos para obtener la IP real)
@@ -321,95 +320,6 @@ ${mensaje}
             details: error.toString()
         });
 
-    }
-});
-
-// ------------------------
-// NOTION API ROUTES
-// ------------------------
-
-/**
- * GET /notion/status
- * Prueba la conexión con Notion y devuelve el estado.
- */
-app.get('/notion/status', async (req, res) => {
-    try {
-        const result = await notionService.testConnection();
-        res.json(result);
-    } catch (err) {
-        res.status(500).json({ connected: false, error: err.message });
-    }
-});
-
-/**
- * POST /notion/sync/tesis
- * Sincroniza una cotización de tesis con Notion.
- * Body: { datos: {...}, notionPageId?: string }
- */
-app.post('/notion/sync/tesis', async (req, res) => {
-    try {
-        const { datos, notionPageId } = req.body;
-        if (!datos) return res.status(400).json({ success: false, error: 'Faltan datos' });
-
-        const result = await notionService.syncTesis(datos, notionPageId || null);
-        res.json(result);
-    } catch (err) {
-        console.error('[Notion] Error en /notion/sync/tesis:', err);
-        res.status(500).json({ success: false, error: err.message });
-    }
-});
-
-/**
- * POST /notion/sync/general
- * Sincroniza una cotización general con Notion.
- * Body: { datos: {...}, notionPageId?: string }
- */
-app.post('/notion/sync/general', async (req, res) => {
-    try {
-        const { datos, notionPageId } = req.body;
-        if (!datos) return res.status(400).json({ success: false, error: 'Faltan datos' });
-
-        const result = await notionService.syncGeneral(datos, notionPageId || null);
-        res.json(result);
-    } catch (err) {
-        console.error('[Notion] Error en /notion/sync/general:', err);
-        res.status(500).json({ success: false, error: err.message });
-    }
-});
-
-/**
- * POST /notion/sync/factura
- * Sincroniza una factura con Notion.
- * Body: { datos: {...}, notionPageId?: string }
- */
-app.post('/notion/sync/factura', async (req, res) => {
-    try {
-        const { datos, notionPageId } = req.body;
-        if (!datos) return res.status(400).json({ success: false, error: 'Faltan datos' });
-
-        const result = await notionService.syncFactura(datos, notionPageId || null);
-        res.json(result);
-    } catch (err) {
-        console.error('[Notion] Error en /notion/sync/factura:', err);
-        res.status(500).json({ success: false, error: err.message });
-    }
-});
-
-/**
- * POST /notion/archivar
- * Archiva (sin eliminar) una página de Notion.
- * Body: { notionPageId: string }
- */
-app.post('/notion/archivar', async (req, res) => {
-    try {
-        const { notionPageId } = req.body;
-        if (!notionPageId) return res.status(400).json({ success: false, error: 'Falta notionPageId' });
-
-        const result = await notionService.archivarPagina(notionPageId);
-        res.json(result);
-    } catch (err) {
-        console.error('[Notion] Error en /notion/archivar:', err);
-        res.status(500).json({ success: false, error: err.message });
     }
 });
 
