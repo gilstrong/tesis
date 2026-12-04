@@ -12,7 +12,17 @@ let idFacturaAAnular = null; // Variable temporal para anulación segura
 let idCotizacionAEliminar = null; // Variable temporal para eliminar cotización
 let isGeneratingPDF = false; // Flag para evitar doble click en la generación de PDF
 
-console.log('🚀 Script cargando...');
+function obtenerOperadorActual() {
+  try {
+    const user = (typeof auth !== 'undefined' && auth) ? auth.currentUser : null;
+    if (!user) return 'Mostrador';
+    if (user.displayName && user.displayName.trim()) return user.displayName.trim();
+    if (user.email) return user.email.split('@')[0];
+    return 'Mostrador';
+  } catch {
+    return 'Mostrador';
+  }
+}
 
 // ============================================
 // 🛡️ INTERRUPTOR DE SEGURIDAD
@@ -1662,6 +1672,9 @@ function inicializarEventListeners() {
   const checkAnuladas = document.getElementById('checkOcultarAnuladas');
   if (checkAnuladas) checkAnuladas.addEventListener('change', renderizarFacturas);
 
+  const buscadorFacturas = document.getElementById('buscadorFacturas');
+  if (buscadorFacturas) buscadorFacturas.addEventListener('input', renderizarFacturas);
+
   const btnExportar607 = document.getElementById('btnExportar607');
   if (btnExportar607) btnExportar607.addEventListener('click', generarReporte607);
 
@@ -2371,7 +2384,7 @@ function cargarDeLocalStorage() {
 // ☁️ GESTIÓN CON FIREBASE REALTIME DATABASE
 // ============================================
 
-async function guardarCotizacionActual() { // ESTA FUNCIÓN AHORA SOLO CREA NUEVAS
+async function guardarCotizacionActual() {
   // 1. Validar que haya items
   if (cotizacion.length === 0) {
     mostrarNotificacion("⚠️ La cotización está vacía. Agrega servicios primero.", "warning");
@@ -2389,8 +2402,7 @@ async function guardarCotizacionActual() { // ESTA FUNCIÓN AHORA SOLO CREA NUEV
   else if (tipoComp === 'gubernamental') impuesto = subtotal * 0.10;
   const total = subtotal + impuesto;
 
-  // 4. Generar Descripción Detallada (SOLUCIÓN "NO LOS DETALLES")
-  // Crea un texto como: "50x Impresión B/N, 2x Encuadernado Espiral"
+  // 4. Generar Descripción Detallada
   const detallesTexto = cotizacion.map(item => `${item.cantidad}x ${item.nombre}`).join(', ');
   const descripcionFinal = detallesTexto.length > 100 ? detallesTexto.substring(0, 97) + '...' : detallesTexto;
 
@@ -2400,13 +2412,12 @@ async function guardarCotizacionActual() { // ESTA FUNCIÓN AHORA SOLO CREA NUEV
     timestamp: (typeof firebase !== 'undefined' && firebase.database?.ServerValue) ? firebase.database.ServerValue.TIMESTAMP : Date.now(),
     tipo: "General",
     nombre: nombre,
+    operador: obtenerOperadorActual(),
     tipoComprobante: tipoComp,
     total: total.toFixed(2),
-    descripcion: descripcionFinal, // Ahora guarda los detalles reales
+    descripcion: descripcionFinal,
     items: cotizacion
   };
-
-  console.log("🚀 Enviando General a Firebase:", paqueteDeDatos);
 
   if (!db) {
     mostrarNotificacion("⚠️ Base de datos no disponible. Cotización guardada localmente.", "warning");
@@ -2431,7 +2442,7 @@ async function guardarCotizacionActual() { // ESTA FUNCIÓN AHORA SOLO CREA NUEV
   }
 }
 
-async function guardarCambiosCotizacion() { // NUEVA FUNCIÓN SOLO PARA EDITAR
+async function guardarCambiosCotizacion() {
   if (!idCotizacionActiva) {
     mostrarNotificacion("⚠️ No hay una cotización activa para editar.", "error");
     return;
@@ -2453,6 +2464,7 @@ async function guardarCambiosCotizacion() { // NUEVA FUNCIÓN SOLO PARA EDITAR
     // No sobrescribimos timestamp original si no queremos, o usamos uno de 'updatedAt'
     tipo: "General",
     nombre: nombre,
+    actualizado_por: obtenerOperadorActual(),
     tipoComprobante: tipoComp,
     total: total.toFixed(2),
     descripcion: descripcionFinal,
@@ -2957,7 +2969,7 @@ async function generarFacturaFinal() {
   if (!cotizacionAFacturar) return;
 
   const rnc = document.getElementById('inputRNCFactura').value;
-  const nombre = document.getElementById('inputNombreFactura').value;
+  const nombre = document.getElementById('inputNombreFactura').value.trim();
   const tipoNCF = document.getElementById('selectTipoNCF').value;
 
   if (!nombre) {
@@ -2965,9 +2977,16 @@ async function generarFacturaFinal() {
     return;
   }
 
-  // Si es B01, RNC es obligatorio
-  if (tipoNCF === 'B01' && !validarRNC(rnc)) {
-    mostrarNotificacion('Para Crédito Fiscal (B01) se requiere un RNC válido', 'error');
+  const rncLimpio = String(rnc || '').replace(/-/g, '').trim();
+  const requiereRncObligatorio = ['B01', 'B14', 'B15'].includes(tipoNCF);
+
+  if (requiereRncObligatorio && !validarRNC(rncLimpio)) {
+    mostrarNotificacion(`Para comprobante ${tipoNCF} se requiere un RNC o Cédula válido`, 'error');
+    return;
+  }
+
+  if (!requiereRncObligatorio && rncLimpio && rncLimpio.toUpperCase() !== 'NA' && !validarRNC(rncLimpio)) {
+    mostrarNotificacion('El RNC o Cédula ingresado no es válido (déjalo vacío para Consumidor Final)', 'error');
     return;
   }
 
@@ -2992,12 +3011,14 @@ async function generarFacturaFinal() {
     // -----------------------------------
 
     // 2. Crear objeto Factura y normalizar detalle/totales sin alterar NCF ni total
+    const operadorActual = obtenerOperadorActual();
     const facturaBase = {
       ...cotizacionAFacturar,
       tipo_documento: 'Factura',
       ncf: ncfCompleto,
-      rnc_cliente: rnc,
+      rnc_cliente: rncLimpio || 'N/A',
       razon_social: nombre,
+      operador: operadorActual,
       fecha_facturacion: new Date().toISOString(),
       origen_cotizacion: cotizacionAFacturar.id
     };
@@ -3041,8 +3062,10 @@ async function abrirModalFacturas() {
   const modal = document.getElementById('modalFacturasEmitidas');
   const lista = document.getElementById('listaFacturas');
   const filtro = document.getElementById('filtroMesFacturas');
+  const buscador = document.getElementById('buscadorFacturas');
   
   if (!modal) return;
+  if (buscador) buscador.value = '';
   
   modal.classList.remove('hidden');
   lista.innerHTML = `<div class="text-center py-10"><p class="text-xl animate-pulse">${window.servigacoIcon('refresh')} Cargando facturas...</p></div>`;
@@ -3102,36 +3125,89 @@ async function cargarFacturasPorMes() {
   }
 }
 
+function fechaLocalYMD(fechaValor) {
+  const d = fechaValor ? new Date(fechaValor) : new Date();
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function actualizarResumenCierreDiario(facturas) {
+  const elEmitidas = document.getElementById('cierreEmitidasHoy');
+  const elTotal = document.getElementById('cierreTotalHoy');
+  const elItbis = document.getElementById('cierreItbisHoy');
+  const elAnuladas = document.getElementById('cierreAnuladasHoy');
+  if (!elEmitidas || !elTotal || !elItbis || !elAnuladas) return;
+
+  const hoyYmd = fechaLocalYMD(new Date());
+  let emitidasHoy = 0;
+  let totalHoy = 0;
+  let itbisHoy = 0;
+  let anuladasHoy = 0;
+
+  (Array.isArray(facturas) ? facturas : []).forEach(f => {
+    if (!f?.fecha_facturacion || fechaLocalYMD(f.fecha_facturacion) !== hoyYmd) return;
+    const esAnulada = f.estado === 'anulada';
+    const esNotaCredito = f.tipo_documento === 'Nota de Crédito' || String(f.ncf || '').toUpperCase().startsWith('B04');
+    if (esAnulada || esNotaCredito) {
+      anuladasHoy += 1;
+      return;
+    }
+    const datosF = prepararDatosFactura(f);
+    emitidasHoy += 1;
+    totalHoy += Number(datosF.total || 0);
+    itbisHoy += Number(datosF.impuesto || 0);
+  });
+
+  elEmitidas.textContent = String(emitidasHoy);
+  elTotal.textContent = `RD$${formatearMonedaFactura(totalHoy)}`;
+  elItbis.textContent = `RD$${formatearMonedaFactura(itbisHoy)}`;
+  elAnuladas.textContent = String(anuladasHoy);
+}
+
 function renderizarFacturas() {
   const lista = document.getElementById('listaFacturas');
   const filtro = document.getElementById('filtroMesFacturas').value; // YYYY-MM
   const ocultarAnuladas = document.getElementById('checkOcultarAnuladas')?.checked;
+  const terminoBusqueda = (document.getElementById('buscadorFacturas')?.value || '').trim().toLowerCase();
   const totalLabel = document.getElementById('totalFacturasMes');
 
-  // LÓGICA DE RECARGA POR FECHA (Si el usuario cambia el mes, buscamos en Firebase)
-  // Esto evita tener todas las facturas en memoria.
-  const btnVer = document.getElementById('btnVerFacturas');
-  // Verificamos si necesitamos recargar datos específicos del mes (si no están en memoria)
-  // Nota: Para una implementación completa, esto debería ser una función async separada llamada al cambiar el input date.
-  
-  // Si no hay facturas en memoria para este mes, podríamos sugerir recargar
-  // (En una implementación ideal, el evento 'change' del filtro dispararía una nueva consulta a Firebase)
-  
+  actualizarResumenCierreDiario(todasLasFacturas);
+
   if (!lista) return;
 
-  // Filtrar por mes seleccionado
+  // Filtrar por mes seleccionado, estado y búsqueda rápida
   const facturasFiltradas = todasLasFacturas.filter(f => {
     if (!f.fecha_facturacion) return false;
     
     const coincideMes = f.fecha_facturacion.startsWith(filtro);
+    if (!coincideMes) return false;
     if (ocultarAnuladas && f.estado === 'anulada') return false;
 
-    return coincideMes;
+    if (terminoBusqueda) {
+      const campos = [
+        f.ncf,
+        f.razon_social,
+        f.cliente?.nombre,
+        f.nombre,
+        f.rnc_cliente,
+        f.operador,
+        f.anulado_por
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!campos.includes(terminoBusqueda)) return false;
+    }
+
+    return true;
   });
 
   if (facturasFiltradas.length === 0) {
-    lista.innerHTML = `<div class="text-center py-10 text-gray-500">No hay facturas emitidas en ${filtro}</div>`;
-    totalLabel.textContent = 'Total Facturado: RD$0.00';
+    const msgVacio = terminoBusqueda
+      ? `No hay comprobantes que coincidan con "${escapeHtml(terminoBusqueda)}" en ${escapeHtml(filtro)}`
+      : `No hay facturas emitidas en ${escapeHtml(filtro)}`;
+    lista.innerHTML = `<div class="text-center py-10 text-gray-500">${msgVacio}</div>`;
+    if (totalLabel) totalLabel.textContent = 'Total Facturado: RD$0.00';
     return;
   }
 
@@ -3168,18 +3244,20 @@ function renderizarFacturas() {
         `;
     }
 
-    // Limpiamos el NCF para evitar que rompa el botón de eliminar si tiene comillas
-    const ncfSafe = f.ncf ? f.ncf.replace(/['"]/g, "") : "SIN-NCF";
+    const operadorBadge = (f.operador || f.anulado_por)
+      ? `<span class="text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700/70 px-2 py-0.5 rounded">${window.servigacoIcon('user')} ${escapeHtml(f.anulado_por && esAnulada ? `Anuló: ${f.anulado_por}` : (f.operador || 'Mostrador'))}</span>`
+      : '';
 
     return `
       <div class="${estiloContenedor}">
         <div>
-          <div class="flex items-center gap-2">
-            <span class="font-mono font-bold text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 px-2 py-0.5 rounded text-sm">${f.ncf}</span>
-            <span class="text-sm text-gray-500">${fecha}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-mono font-bold text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 px-2 py-0.5 rounded text-sm">${escapeHtml(f.ncf || 'SIN-NCF')}</span>
+            <span class="text-sm text-gray-500">${escapeHtml(fecha)}</span>
+            ${operadorBadge}
           </div>
-          <p class="${estiloTexto} mt-1">${f.razon_social}</p>
-          <p class="text-xs text-gray-500">RNC: ${f.rnc_cliente}</p>
+          <p class="${estiloTexto} mt-1">${escapeHtml(f.razon_social || 'Cliente General')}</p>
+          <p class="text-xs text-gray-500">RNC: ${escapeHtml(f.rnc_cliente || 'N/A')}</p>
         </div>
         <div class="text-right">
           <p class="text-lg font-black ${estiloMonto}">RD$${monto.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</p>
@@ -3191,7 +3269,7 @@ function renderizarFacturas() {
     `;
   }).join('');
 
-  totalLabel.textContent = `Total Facturado: RD$${sumaTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+  if (totalLabel) totalLabel.textContent = `Total Facturado: RD$${sumaTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 }
 
 function parsearMontoFactura(valor, fallback = 0) {
@@ -3462,6 +3540,7 @@ function prepararDatosFactura(factura) {
     tituloDocumento,
     fecha,
     condicion: factura?.condicion || 'Contado',
+    operador: String(factura?.operador || factura?.atendido_por || factura?.usuario || '').trim(),
     cliente: {
       nombre: factura?.razon_social || factura?.cliente?.nombre || (typeof factura?.cliente === 'string' ? factura.cliente : '') || factura?.nombre || 'Cliente General',
       rnc: factura?.rnc_cliente || factura?.cliente?.rnc || factura?.rnc || 'N/A',
@@ -3573,6 +3652,7 @@ async function imprimirFactura(idFactura) {
           <h2>${escapeHtml(datos.tituloDocumento)}</h2>
           <p>NCF: ${escapeHtml(datos.ncf)}</p>
           <p>Fecha: ${escapeHtml(datos.fecha)}</p>
+          ${datos.operador ? `<p style="color: #475569; font-size: 12px; margin-top: 3px;">Atendido por: ${escapeHtml(datos.operador)}</p>` : ''}
           <p style="color: #64748b; font-size: 12px; margin-top: 5px;">Válida hasta: 31/12/2026</p>
         </div>
       </div>
@@ -3625,6 +3705,7 @@ async function descargarPDFFactura(idFactura) {
     fecha: datos.fecha,
     tituloDocumento: datos.tituloDocumento,
     condicion: datos.condicion,
+    operador: datos.operador,
     cliente: datos.cliente,
     items: datos.items,
     subtotal: datos.subtotal,
@@ -3747,11 +3828,14 @@ async function procesarAnulacion() {
     const ncfNota = 'B04' + String(numeroSecuencia).padStart(8, '0');
 
     // 2. Crear Nota de Crédito
+    const operadorAnula = obtenerOperadorActual();
     const notaCredito = {
       ...facturaOriginal,
       tipo_documento: 'Nota de Crédito',
       ncf: ncfNota,
       ncf_modificado: facturaOriginal.ncf, // IMPORTANTE PARA 607
+      anulado_por: operadorAnula,
+      operador: operadorAnula,
       fecha_facturacion: new Date().toISOString(),
       origen_factura: idFactura,
       total: -Math.abs(facturaOriginal.total) // Monto negativo
@@ -3764,13 +3848,14 @@ async function procesarAnulacion() {
     await newRef; // Esperar a que se guarde
 
     // 4. ACTUALIZAR factura original (NO BORRAR) para marcarla visualmente
-    await db.ref(`facturas/${idFactura}`).update({ estado: 'anulada' });
+    await db.ref(`facturas/${idFactura}`).update({ estado: 'anulada', anulado_por: operadorAnula });
 
     // --- ACTUALIZACIÓN LOCAL (Para evitar recargar todo) ---
     // 1. Actualizar estado de la original en la lista local
     const indexOriginal = todasLasFacturas.findIndex(f => f.id === idFactura);
     if (indexOriginal !== -1) {
       todasLasFacturas[indexOriginal].estado = 'anulada';
+      todasLasFacturas[indexOriginal].anulado_por = operadorAnula;
     }
 
     // 2. Agregar la nueva nota de crédito a la lista
@@ -3911,6 +3996,7 @@ async function generarReporteDiario() {
       "NCF": f.ncf,
       "Cliente": f.razon_social,
       "RNC": f.rnc_cliente || "N/A",
+      "Operador": f.operador || f.anulado_por || "Mostrador",
       "Estado": f.estado === 'anulada' ? 'ANULADA' : 'VIGENTE',
       "Total": parseFloat(f.total || 0)
     }));
@@ -4412,16 +4498,12 @@ function mostrarNotificacion(mensaje, tipo = 'success') {
 // ============================================
 
 function registrarLogVenta(datos, accion = 'guardar') {
-  // Esta función se mantiene solo para el log de ventas al imprimir (si se desea)
-  // O se puede redirigir a una colección 'ventas' en Firebase
-  
   try {
     db.ref("ventas_log").push({
       ...datos,
       accion: accion,
       timestamp: firebase.database.ServerValue.TIMESTAMP
     });
-    console.log(`✅ Registro de venta guardado en Firebase`);
   } catch (e) {
     console.error("Error guardando log de venta:", e);
   }
@@ -4447,44 +4529,26 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnImprimir) btnImprimir.addEventListener('click', imprimirCotizacion);
   const btnGenPDF = document.getElementById('generarPDF');
   if (btnGenPDF) btnGenPDF.addEventListener('click', descargarPDFCotizacion);
-
-  console.log('✅ Script inicializado. Escribe "probarConexionFirebase()" en la consola para verificar.');
 });
 
-// ============================================
-// 🧪 HERRAMIENTA DE DIAGNÓSTICO (GLOBAL)
-// ============================================
 window.probarConexionFirebase = async function() {
-  console.clear();
-  console.group("🕵️ Diagnóstico de Conexión Firebase");
-  console.log("1. Verificando URL:", firebaseConfig.databaseURL);
-  
   try {
     const testRef = db.ref(".info/connected");
-    console.log("2. Verificando estado de conexión...");
     const snap = await testRef.once("value");
-    
-    if (snap.val() === true) {
-      console.log("   ✅ Cliente conectado al servidor.");
-    } else {
-      console.warn("   ⚠️ Cliente desconectado (posiblemente offline).");
+    if (snap.val() !== true) {
+      alert("Sin conexión activa con Firebase Realtime Database.");
+      return;
     }
 
-    console.log("3. Intentando escribir dato de prueba...");
     const writeRef = db.ref("diagnostico/prueba_" + Date.now());
     await writeRef.set({ prueba: "exitosa", fecha: new Date().toISOString() });
-    console.log("   ✅ Escritura exitosa en Realtime Database.");
-
-    console.log("4. Limpiando dato de prueba...");
     await writeRef.remove();
-    console.log("   ✅ Borrado exitoso.");
 
-    alert("CONEXIÓN EXITOSA\n\nTu calculadora está conectada correctamente a Firebase Realtime Database.");
+    alert("Conexión verificada correctamente con Firebase Realtime Database.");
   } catch (e) {
-    console.error("❌ FALLO:", e);
+    console.error("Error de conexión Firebase:", e);
     alert("ERROR DE CONEXIÓN: " + e.message);
   }
-  console.groupEnd();
 };
 
 // ============================================
@@ -4562,16 +4626,13 @@ async function procesarLogin(e) {
   e.preventDefault();
   const usuario = document.getElementById('usuarioLogin').value.trim();
   const pass = document.getElementById('passwordLogin').value;
-  
-  // 🔐 TRUCO FIREBASE: Convertimos usuario a email interno
+
   const email = `${usuario}@servigaco.com`;
 
   try {
     await auth.signInWithEmailAndPassword(email, pass);
     document.getElementById('modalLogin').classList.add('hidden');
-    reproducirSonidoExito(); // 🎵 Sonido de éxito
-    const nombreDisplay = usuario.charAt(0).toUpperCase() + usuario.slice(1);
-    mostrarBienvenida(nombreDisplay); // 🎉 Nueva bienvenida visual grande
+    mostrarNotificacion('Sesión iniciada', 'success');
     document.getElementById('formLogin').reset();
   } catch (error) {
     console.error(error);
@@ -4715,48 +4776,6 @@ function reproducirSonidoExito() {
   } catch (e) {
     console.warn("Audio no soportado o bloqueado:", e);
   }
-}
-
-// ============================================
-// 🎉 BIENVENIDA ANIMADA (GRANDE Y LINDA)
-// ============================================
-function mostrarBienvenida(nombre) {
-  // 1. Crear el overlay (fondo oscuro borroso)
-  const overlay = document.createElement('div');
-  overlay.className = 'fixed inset-0 z-[3000] flex items-center justify-center bg-black/60 backdrop-blur-sm transition-opacity duration-500';
-  overlay.style.opacity = '0'; // Inicio invisible para fade-in
-
-  // 2. Crear la tarjeta de bienvenida
-  const card = document.createElement('div');
-  card.className = 'bg-white dark:bg-gray-800 p-12 rounded-[2rem] shadow-2xl text-center transform scale-50 opacity-0 border-4 border-blue-50 dark:border-blue-900/30';
-  // Efecto rebote "pop" elástico muy suave
-  card.style.transition = 'all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)'; 
-
-  card.innerHTML = `
-    <div class="text-8xl mb-6">${window.servigacoIcon('user-circle')}</div>
-    <h2 class="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600 mb-6 tracking-tight">
-      ¡Hola, ${nombre}!
-    </h2>
-    <p class="text-2xl text-gray-600 dark:text-gray-300 font-medium">
-      Qué alegría verte de nuevo.
-    </p>
-  `;
-
-  overlay.appendChild(card);
-  document.body.appendChild(overlay);
-
-  // 3. Activar animación de entrada
-  requestAnimationFrame(() => {
-    overlay.style.opacity = '1';
-    card.style.transform = 'scale(1)';
-    card.style.opacity = '1';
-  });
-
-  // 4. Remover después de 4 segundos (duración extendida)
-  setTimeout(() => {
-    overlay.style.opacity = '0';
-    setTimeout(() => overlay.remove(), 500);
-  }, 4000);
 }
 
 // ============================================

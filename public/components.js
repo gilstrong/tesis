@@ -1,5 +1,3 @@
-// c:\Users\jaime\Downloads\Page Tesis\components.js
-
 class ServiGacoNav extends HTMLElement {
   connectedCallback() {
     this.innerHTML = `
@@ -289,7 +287,7 @@ if ('onpageswap' in window) {
 }
 
 /**
- * COMPONENTE: AI Assistant Bot
+ * Asistente de Cotización ServiGaco
  */
 class ServigacoAIChat extends HTMLElement {
     constructor() {
@@ -361,7 +359,7 @@ class ServigacoAIChat extends HTMLElement {
                 <button id="close-btn" aria-label="Cerrar"><i class="ti ti-x"></i></button>
             </div>
             <div id="chat-messages">
-                <div class="msg bot">¡Hola! Dime qué necesitas cotizar e imprimir, y te calcularé el precio de inmediato. <i class="ti ti-printer" aria-hidden="true"></i></div>
+                <div class="msg bot">¡Hola! Dime qué necesitas cotizar o adjunta un PDF para calcular el precio. <i class="ti ti-printer" aria-hidden="true"></i></div>
             </div>
             <div id="chat-input-area">
                 <input type="file" id="chat-file-input" accept="application/pdf" style="display:none">
@@ -850,23 +848,48 @@ class ServigacoSettings extends HTMLElement {
             #settings-overlay { position: fixed; inset: 0; z-index: 10000; background: rgba(15, 23, 42, .58); }
             #settings-modal { position: fixed; inset: 5vh 50% auto auto; transform: translateX(50%); z-index: 10001; width: min(940px, calc(100vw - 28px)); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: 0 24px 70px rgba(15, 23, 42, .28); }
             #settings-modal.hidden, #settings-overlay.hidden { display: none; }
+            #settings-modal button { margin: 0; box-shadow: none; overflow: visible; letter-spacing: normal; transform: none; }
+            #settings-modal button::before, #settings-modal button::after { content: none; display: none; }
             .settings-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--border-light); }
-            .settings-header h2 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+            .settings-header h2 { margin: 0; font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
             .settings-header p { margin: 3px 0 0; color: var(--text-secondary); font-size: .82rem; }
-            .settings-close { flex: 0 0 38px; width: 38px; height: 38px; border: 1px solid var(--border-light); border-radius: 9px; color: var(--text-primary); background: transparent; cursor: pointer; }
-            .settings-close:focus-visible, .settings-tab:focus-visible, .settings-control:focus-visible, #save-settings:focus-visible { outline: 3px solid var(--primary-blue); outline-offset: 2px; }
+            #settings-modal .settings-close { flex: 0 0 38px; width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-light); border-radius: 10px; color: var(--text-secondary); background: var(--bg-tertiary); font-size: 1.05rem; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+            #settings-modal .settings-close:not(:disabled):hover { background: rgba(148, 163, 184, .18); color: var(--text-primary); border-color: var(--border-medium); transform: none; box-shadow: none; }
+            .settings-close:focus-visible, .settings-tab:focus-visible, .settings-control:focus-visible, .settings-btn:focus-visible, #save-settings:focus-visible { outline: 3px solid var(--primary-blue); outline-offset: 2px; }
             .settings-header, .settings-status, .settings-tabs, .settings-footer { flex-shrink: 0; }
             .settings-status { padding: 10px 22px; color: var(--text-secondary); font-size: .82rem; background: var(--bg-tertiary); }
             .settings-status[hidden] { display: none; }
             .settings-status[data-error="true"] { color: #b42318; background: #fef3f2; }
-            .settings-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 12px 22px 0; border-bottom: 1px solid var(--border-light); }
-            .settings-tab { flex: 0 0 auto; padding: 9px 13px; border: 0; border-bottom: 2px solid transparent; color: var(--text-secondary); background: transparent; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
-            .settings-tab[aria-selected="true"] { color: var(--primary-blue); border-color: var(--primary-blue); }
-            .settings-tab:disabled { cursor: not-allowed; opacity: .7; }
+            .settings-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 22px 0; border-bottom: 1px solid var(--border-light); background: var(--bg-tertiary); }
+            #settings-modal .settings-tab { flex: 0 0 auto; padding: 9px 15px; border: 0; border-bottom: 2.5px solid transparent; border-radius: 8px 8px 0 0; color: var(--text-secondary); background: transparent; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; transition: color .15s ease, background .15s ease, border-color .15s ease; }
+            #settings-modal .settings-tab:not(:disabled):not([aria-selected="true"]):hover { color: var(--text-primary); background: rgba(148, 163, 184, .14); transform: none; box-shadow: none; }
+            #settings-modal .settings-tab[aria-selected="true"],
+            #settings-modal .settings-tab[aria-selected="true"]:hover { color: var(--primary-blue); border-bottom-color: var(--primary-blue); background: var(--bg-secondary); transform: none; box-shadow: none; }
+            #settings-modal .settings-tab:disabled { cursor: not-allowed; opacity: .7; }
             .settings-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 22px; scrollbar-color: #94a3b8 transparent; }
             .settings-section[hidden] { display: none; }
             .settings-group { margin: 0 0 22px; }
             .settings-group h3 { margin: 0 0 10px; padding-bottom: 7px; border-bottom: 1px solid var(--border-light); font-size: .98rem; font-weight: 800; }
+            .settings-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border-light); flex-wrap: wrap; }
+            .settings-section-head h3 { margin: 0; padding: 0; border: 0; font-size: 1rem; font-weight: 800; }
+            .settings-section-head p { margin: 2px 0 0; }
+            #settings-modal .settings-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 13px; border: 1px solid transparent; border-radius: 9px; font: inherit; font-size: .82rem; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease, transform .12s ease; }
+            #settings-modal .settings-btn:active:not(:disabled) { transform: scale(.98); }
+            #settings-modal .settings-btn:disabled { opacity: .5; cursor: not-allowed; }
+            #settings-modal .settings-btn--primary-soft { color: #1d4ed8; background: rgba(37, 99, 235, .10); border-color: rgba(37, 99, 235, .24); }
+            #settings-modal .settings-btn--primary-soft:not(:disabled):hover { color: #1e40af; background: rgba(37, 99, 235, .17); border-color: rgba(37, 99, 235, .40); transform: none; box-shadow: none; }
+            #settings-modal .settings-btn--danger-soft { color: #dc2626; background: rgba(239, 68, 68, .08); border-color: rgba(239, 68, 68, .22); }
+            #settings-modal .settings-btn--danger-soft:not(:disabled):hover { color: #b91c1c; background: rgba(239, 68, 68, .15); border-color: rgba(239, 68, 68, .40); transform: none; box-shadow: none; }
+            #settings-modal .settings-btn--sm { min-height: 34px; padding: 0 11px; font-size: .78rem; }
+            html.dark #settings-modal .settings-btn--primary-soft { color: #93c5fd; background: rgba(59, 130, 246, .16); border-color: rgba(96, 165, 250, .30); }
+            html.dark #settings-modal .settings-btn--primary-soft:not(:disabled):hover { color: #bfdbfe; background: rgba(59, 130, 246, .26); }
+            html.dark #settings-modal .settings-btn--danger-soft { color: #fca5a5; background: rgba(239, 68, 68, .14); border-color: rgba(248, 113, 113, .28); }
+            html.dark #settings-modal .settings-btn--danger-soft:not(:disabled):hover { color: #fecaca; background: rgba(239, 68, 68, .24); }
+            .settings-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px dashed var(--border-light); flex-wrap: wrap; }
+            .settings-card-subhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 8px; flex-wrap: wrap; }
+            .settings-card-subhead h4 { margin: 0; }
+            .settings-switch-stack { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
+            #settings-modal .sg-switch { display: inline-flex; align-items: center; gap: 8px; }
             .settings-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
             .settings-field { min-width: 0; }
             .settings-field label, .settings-range-title { display: block; margin-bottom: 5px; font-size: .82rem; font-weight: 700; color: var(--text-primary); }
@@ -874,23 +897,27 @@ class ServigacoSettings extends HTMLElement {
             .settings-control { width: 100%; min-width: 0; padding: 9px 0; border: 0; outline: 0; color: var(--text-primary); background: transparent; font: inherit; font-size: .95rem; font-variant-numeric: tabular-nums; }
             .settings-control:disabled { cursor: not-allowed; color: var(--text-primary); -webkit-text-fill-color: var(--text-primary); opacity: 1; }
             .settings-unit { flex: 0 0 auto; color: var(--text-secondary); font-size: .75rem; }
-            .settings-range { grid-column: 1 / -1; margin: 0; padding: 10px; border: 1px solid var(--border-light); border-radius: 9px; }
+            .settings-range { grid-column: 1 / -1; margin: 0; padding: 14px; border: 1px solid var(--border-light); border-radius: 12px; background: var(--bg-secondary); }
             .settings-range-title { margin-bottom: 8px; }
             .settings-range-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
             .settings-range-row label { display: block; margin-bottom: 3px; color: var(--text-secondary); font-size: .72rem; }
             .settings-range-row .settings-input-wrap { min-height: 38px; }
             .settings-range-row .settings-control { padding: 7px 0; font-size: .88rem; }
-            .settings-custom-field-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-top: 8px; }
-            .settings-custom-options { grid-column: 1 / -1; margin: 8px 0 0; padding: 10px; border: 1px solid var(--border-light); border-radius: 8px; }
+            .settings-custom-field-row { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(0, 1.3fr) auto; align-items: start; gap: 10px; margin-top: 10px; padding: 10px; border: 1px solid var(--border-light); border-radius: 10px; background: var(--bg-tertiary); }
+            .settings-custom-field-row > .settings-btn { margin-top: 23px; height: 42px; }
+            .settings-custom-options { grid-column: 1 / -1; margin: 4px 0 0; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: 8px; background: var(--bg-secondary); }
+            .settings-custom-options-foot { margin-top: 10px; display: flex; justify-content: flex-start; }
             .settings-custom-option-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-top: 8px; }
             .settings-custom-option-row .settings-input-wrap { min-height: 38px; }
             .settings-custom-option-row .settings-control { padding: 7px 0; font-size: .88rem; }
+            .settings-custom-option-row > .settings-btn { height: 38px; }
             .settings-note { margin: 0; color: var(--text-secondary); font-size: .8rem; }
-            .settings-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 22px; border-top: 1px solid var(--border-light); }
+            .settings-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 22px; border-top: 1px solid var(--border-light); background: var(--bg-secondary); }
             .settings-permission { color: var(--text-secondary); font-size: .8rem; }
-            #save-settings { flex: 0 0 auto; min-height: 42px; padding: 0 18px; border: 0; border-radius: 8px; color: #fff; background: var(--primary-blue); font: inherit; font-weight: 800; cursor: pointer; }
-            #save-settings:hover:not(:disabled) { filter: brightness(.94); }
-            #save-settings:disabled { cursor: not-allowed; color: var(--text-secondary); background: var(--bg-tertiary); border: 1px solid var(--border-light); opacity: 1; }
+            #settings-modal #save-settings { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 20px; border: 1px solid transparent; border-radius: 10px; color: #fff; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow: 0 4px 12px rgba(37, 99, 235, .26); font: inherit; font-size: .9rem; font-weight: 800; cursor: pointer; transition: filter .15s ease, transform .12s ease, box-shadow .15s ease; }
+            #settings-modal #save-settings:not(:disabled):hover { filter: brightness(1.06); box-shadow: 0 6px 16px rgba(37, 99, 235, .34); background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); transform: translateY(-1px); }
+            #settings-modal #save-settings:active:not(:disabled) { transform: scale(.98); }
+            #settings-modal #save-settings:disabled { cursor: not-allowed; color: var(--text-secondary); background: var(--bg-tertiary); border-color: var(--border-light); box-shadow: none; opacity: .75; }
             @media (max-width: 620px) {
                 #settings-modal { inset: 2vh 50% auto auto; width: calc(100vw - 18px); max-height: 96vh; border-radius: 12px; }
                 .settings-header, .settings-content { padding-right: 14px; padding-left: 14px; }
@@ -899,8 +926,10 @@ class ServigacoSettings extends HTMLElement {
                 .settings-fields { grid-template-columns: minmax(0, 1fr); }
                 .settings-range-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
                 .settings-custom-field-row { grid-template-columns: minmax(0, 1fr); }
+                .settings-custom-field-row > .settings-btn { margin-top: 4px; width: 100%; }
                 .settings-custom-options { grid-column: auto; }
                 .settings-custom-option-row { grid-template-columns: minmax(0, 1fr); }
+                .settings-custom-option-row > .settings-btn { width: 100%; }
                 .settings-range { grid-column: auto; }
                 .settings-footer { align-items: stretch; flex-direction: column; }
                 #save-settings { width: 100%; }
@@ -938,10 +967,14 @@ class ServigacoSettings extends HTMLElement {
             <div class="settings-section" id="settings-panel-${section.id}" role="tabpanel" aria-labelledby="settings-tab-${section.id}" tabindex="0" data-panel="${section.id}" ${section.id === this.activeSection ? '' : 'hidden'}>
                 ${section.id === 'services' ? `
                     <section class="settings-group">
-                        <h3>Servicios adicionales</h3>
-                        <p class="settings-note">Elige en qué calculadora aparece cada servicio y configura los datos que se pedirán al cotizarlo.</p>
+                        <div class="settings-section-head">
+                            <div>
+                                <h3>Servicios adicionales</h3>
+                                <p class="settings-note">Elige en qué calculadora aparece cada servicio y configura los datos que se pedirán al cotizarlo.</p>
+                            </div>
+                            <button type="button" class="settings-btn settings-btn--primary-soft" id="add-custom-service" ${Object.keys(this.renderCatalog.customServices || {}).length >= 50 ? 'disabled' : ''}><i class="ti ti-plus" aria-hidden="true"></i> Agregar servicio</button>
+                        </div>
                         <div id="custom-services-list"></div>
-                        <button type="button" class="settings-tab" id="add-custom-service" ${Object.keys(this.renderCatalog.customServices || {}).length >= 50 ? 'disabled' : ''}><i class="ti ti-plus" aria-hidden="true"></i> Agregar servicio</button>
                     </section>
                 ` : ''}
                 ${section.groups.map((group, groupIndex) => `
@@ -980,12 +1013,14 @@ class ServigacoSettings extends HTMLElement {
                     </select></div></div>
                     <div class="settings-field">
                         <label>Validación</label>
-                        <label class="sg-switch settings-note"><input type="checkbox" role="switch" data-custom-field="field-required" ${fieldType === 'select' && priceAffectsTotal ? 'checked disabled' : (field.required ? 'checked' : '')}><span class="sg-switch-track" aria-hidden="true"><span class="sg-switch-thumb"></span></span><span class="sg-switch-label">Obligatorio</span></label>
-                        ${fieldType === 'select' ? `
-                            <label class="sg-switch settings-note"><input type="checkbox" role="switch" data-custom-field="field-price-affects" ${priceAffectsTotal ? 'checked' : ''}><span class="sg-switch-track" aria-hidden="true"><span class="sg-switch-thumb"></span></span><span class="sg-switch-label">Cada opción define el precio</span></label>
-                        ` : ''}
+                        <div class="settings-switch-stack">
+                            <label class="sg-switch settings-note"><input type="checkbox" role="switch" data-custom-field="field-required" ${fieldType === 'select' && priceAffectsTotal ? 'checked disabled' : (field.required ? 'checked' : '')}><span class="sg-switch-track" aria-hidden="true"><span class="sg-switch-thumb"></span></span><span class="sg-switch-label">Obligatorio</span></label>
+                            ${fieldType === 'select' ? `
+                                <label class="sg-switch settings-note"><input type="checkbox" role="switch" data-custom-field="field-price-affects" ${priceAffectsTotal ? 'checked' : ''}><span class="sg-switch-track" aria-hidden="true"><span class="sg-switch-thumb"></span></span><span class="sg-switch-label">Cada opción define el precio</span></label>
+                            ` : ''}
+                        </div>
                     </div>
-                    <button type="button" class="settings-tab" data-remove-custom-detail="${fieldId}" aria-label="Eliminar campo ${escapeSettingsHtml(field.label || '')}">Eliminar campo</button>
+                    <button type="button" class="settings-btn settings-btn--danger-soft settings-btn--sm" data-remove-custom-detail="${fieldId}" aria-label="Eliminar campo ${escapeSettingsHtml(field.label || '')}"><i class="ti ti-trash" aria-hidden="true"></i> Eliminar</button>
                     ${fieldType === 'select' ? `
                         <div class="settings-custom-options">
                             <p class="settings-note">${priceAffectsTotal
@@ -996,11 +1031,13 @@ class ServigacoSettings extends HTMLElement {
                                     <div class="settings-custom-option-row" data-custom-option="${escapeSettingsHtml(option.id || `opcion-${optionIndex + 1}`)}">
                                         <div class="settings-field"><label for="service-${escapeSettingsHtml(serviceId)}-${fieldId}-option-${escapeSettingsHtml(option.id || optionIndex)}-label">Nombre de opción</label><div class="settings-input-wrap"><input id="service-${escapeSettingsHtml(serviceId)}-${fieldId}-option-${escapeSettingsHtml(option.id || optionIndex)}-label" class="settings-control" data-custom-option-field="label" type="text" maxlength="60" required value="${escapeSettingsHtml(option.label || '')}"></div></div>
                                         <div class="settings-field"><label for="service-${escapeSettingsHtml(serviceId)}-${fieldId}-option-${escapeSettingsHtml(option.id || optionIndex)}-price">Precio por ${escapeSettingsHtml(service.pricingMode === 'unit' ? 'unidad' : 'servicio')} (RD$)</label><div class="settings-input-wrap"><input id="service-${escapeSettingsHtml(serviceId)}-${fieldId}-option-${escapeSettingsHtml(option.id || optionIndex)}-price" class="settings-control" data-custom-option-field="price" type="number" min="0" step="0.01" ${priceAffectsTotal ? 'required' : ''} value="${escapeSettingsHtml(option.price ?? '')}"><span class="settings-unit">RD$</span></div></div>
-                                        <button type="button" class="settings-tab" data-remove-custom-option="${escapeSettingsHtml(option.id || `opcion-${optionIndex + 1}`)}" aria-label="Eliminar opción ${escapeSettingsHtml(option.label || '')}">Quitar</button>
+                                        <button type="button" class="settings-btn settings-btn--danger-soft settings-btn--sm" data-remove-custom-option="${escapeSettingsHtml(option.id || `opcion-${optionIndex + 1}`)}" aria-label="Eliminar opción ${escapeSettingsHtml(option.label || '')}"><i class="ti ti-x" aria-hidden="true"></i> Quitar</button>
                                     </div>
                                 `).join('')}
                             </div>
-                            <button type="button" class="settings-tab" data-add-custom-option="${fieldId}" ${options.length >= maxOptions ? 'disabled' : ''}><i class="ti ti-plus" aria-hidden="true"></i> Agregar opción</button>
+                            <div class="settings-custom-options-foot">
+                                <button type="button" class="settings-btn settings-btn--primary-soft settings-btn--sm" data-add-custom-option="${fieldId}" ${options.length >= maxOptions ? 'disabled' : ''}><i class="ti ti-plus" aria-hidden="true"></i> Agregar opción</button>
+                            </div>
                         </div>
                     ` : ''}
                 </div>
@@ -1009,6 +1046,10 @@ class ServigacoSettings extends HTMLElement {
         list.innerHTML = entries.length ? entries.map(([id, service]) => `
             <fieldset class="settings-range" data-custom-service="${escapeSettingsHtml(id)}" style="margin:12px 0">
                 <legend class="settings-range-title">${escapeSettingsHtml(service.name || 'Servicio nuevo')}</legend>
+                <div class="settings-card-header">
+                    <label class="sg-switch settings-note"><input type="checkbox" role="switch" data-custom-field="active" ${service.active ? 'checked' : ''}><span class="sg-switch-track" aria-hidden="true"><span class="sg-switch-thumb"></span></span><span class="sg-switch-label">Disponible en la calculadora</span></label>
+                    <button type="button" class="settings-btn settings-btn--danger-soft settings-btn--sm" data-remove-custom-service="${escapeSettingsHtml(id)}" aria-label="Eliminar ${escapeSettingsHtml(service.name || 'servicio')}"><i class="ti ti-trash" aria-hidden="true"></i> Eliminar servicio</button>
+                </div>
                 <div class="settings-fields">
                     <div class="settings-field"><label for="service-${escapeSettingsHtml(id)}-name">Nombre del servicio</label><div class="settings-input-wrap"><input id="service-${escapeSettingsHtml(id)}-name" class="settings-control" data-custom-field="name" type="text" maxlength="60" required value="${escapeSettingsHtml(service.name || '')}"></div></div>
                     <div class="settings-field"><label for="service-${escapeSettingsHtml(id)}-placement">Aparece en</label><div class="settings-input-wrap"><select id="service-${escapeSettingsHtml(id)}-placement" class="settings-control" data-custom-field="placement">
@@ -1019,13 +1060,13 @@ class ServigacoSettings extends HTMLElement {
                     <div class="settings-field"><label for="service-${escapeSettingsHtml(id)}-price">Precio base (RD$)</label><div class="settings-input-wrap"><input id="service-${escapeSettingsHtml(id)}-price" class="settings-control" data-custom-field="price" type="number" min="0" step="0.01" required value="${escapeSettingsHtml(service.price ?? 0)}"><span class="settings-unit">RD$</span></div></div>
                     <div class="settings-field"><label for="service-${escapeSettingsHtml(id)}-quantity-label">Etiqueta de cantidad</label><div class="settings-input-wrap"><input id="service-${escapeSettingsHtml(id)}-quantity-label" class="settings-control" data-custom-field="quantityLabel" type="text" maxlength="40" required value="${escapeSettingsHtml(service.quantityLabel || 'Cantidad')}"></div></div>
                 </div>
-                <label class="sg-switch settings-note" style="margin-top:10px"><input type="checkbox" role="switch" data-custom-field="active" ${service.active ? 'checked' : ''}><span class="sg-switch-track" aria-hidden="true"><span class="sg-switch-thumb"></span></span><span class="sg-switch-label">Disponible en la calculadora</span></label>
-                <div class="settings-group" style="margin-top:14px">
-                    <h4 class="settings-range-title">Datos que se pedirán al cotizar</h4>
+                <div class="settings-group" style="margin:14px 0 0">
+                    <div class="settings-card-subhead">
+                        <h4 class="settings-range-title">Datos que se pedirán al cotizar</h4>
+                        <button type="button" class="settings-btn settings-btn--primary-soft settings-btn--sm" data-add-custom-detail="${escapeSettingsHtml(id)}"><i class="ti ti-plus" aria-hidden="true"></i> Agregar campo</button>
+                    </div>
                     ${(Array.isArray(service.fields) ? service.fields : []).map(field => renderField(id, service, field)).join('')}
-                    <button type="button" class="settings-tab" data-add-custom-detail="${escapeSettingsHtml(id)}">Agregar campo</button>
                 </div>
-                <button type="button" class="settings-tab" data-remove-custom-service="${escapeSettingsHtml(id)}" aria-label="Eliminar ${escapeSettingsHtml(service.name || 'servicio')}">Eliminar servicio</button>
             </fieldset>
         `).join('') : '<p class="settings-note" style="margin:14px 0">Todavía no hay servicios adicionales. Agrégalos aquí y aparecerán en el selector de la calculadora.</p>';
     }
@@ -1763,7 +1804,10 @@ function initLiquidGlassButtons() {
     }
 
     const applyGlassClass = (root) => {
-        root.querySelectorAll('button:not(.lg-glass-control):not(.sg-live-trigger)').forEach((button) => button.classList.add('lg-glass-control'));
+        root.querySelectorAll('button:not(.lg-glass-control):not(.sg-live-trigger)').forEach((button) => {
+            if (button.closest('#settings-modal')) return;
+            button.classList.add('lg-glass-control');
+        });
     };
 
     applyGlassClass(document);
@@ -1774,6 +1818,10 @@ function initLiquidGlassButtons() {
         const observer = new MutationObserver((mutations) => {
             mutations.forEach((mutation) => {
                 if (mutation.type === 'attributes' && mutation.target instanceof HTMLButtonElement) {
+                    if (mutation.target.closest('#settings-modal')) {
+                        mutation.target.classList.remove('lg-glass-control');
+                        return;
+                    }
                     if (!mutation.target.classList.contains('lg-glass-control')) {
                         mutation.target.classList.add('lg-glass-control');
                     }
@@ -1782,7 +1830,7 @@ function initLiquidGlassButtons() {
 
                 mutation.addedNodes.forEach((node) => {
                     if (node.nodeType !== Node.ELEMENT_NODE) return;
-                    if (node.matches?.('button') && !node.classList.contains('lg-glass-control')) {
+                    if (node.matches?.('button') && !node.closest('#settings-modal') && !node.classList.contains('lg-glass-control')) {
                         node.classList.add('lg-glass-control');
                     }
                     applyGlassClass(node);

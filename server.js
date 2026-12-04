@@ -33,17 +33,17 @@ const PRICE_CACHE_MS = 60000; // 60 segundos de caché en memoria para catálogo
 let cachedPriceCatalog = null;
 let cachedPriceCatalogAt = 0;
 
-// Diccionario de respuestas rápidas para ahorrar API
+// Respuestas rápidas locales para saludos y consultas básicas
 const STATIC_RESPONSES = {
-    'hola': '¡Hola! 👋 Soy tu asistente de ServiGaco. Puedo ayudarte con precios de impresión, tesis y ploteos. ¿Qué deseas cotizar?',
-    'gracias': '¡De nada! Es un placer ayudarte. 😊',
-    'ok': '¡Entendido! Avísame si necesitas algo más.',
-    'si': 'Perfecto, cuéntame los detalles.',
-    'no': 'Entiendo. ¿Hay algo más en lo que pueda apoyarte?',
-    'buenos dias': '¡Buenos días! ☀️ ¿En qué puedo ayudarte con tus impresiones?',
+    'hola': '¡Hola! Soy el asistente de ServiGaco. Puedo ayudarte con precios de impresión, tesis y ploteos. ¿Qué deseas cotizar?',
+    'gracias': '¡De nada! Con gusto te ayudamos.',
+    'ok': 'Entendido. Avísame si necesitas calcular otro servicio.',
+    'si': 'Perfecto, indícame las especificaciones del trabajo.',
+    'no': 'Entendido. ¿Hay algo más en lo que pueda apoyarte?',
+    'buenos dias': '¡Buenos días! ¿Qué trabajo deseas cotizar hoy?',
     'buenas tardes': '¡Buenas tardes! ¿Qué deseas cotizar hoy?',
     'buenas noches': '¡Buenas noches! ¿En qué puedo apoyarte?',
-    'analiza': 'Para analizar un documento, por favor utiliza el botón de adjuntar (📎) o arrastra el PDF aquí mismo.'
+    'analiza': 'Para analizar un documento, utiliza el botón de adjuntar o arrastra el PDF al chat.'
 };
 
 /**
@@ -204,20 +204,20 @@ app.get('/', (req, res) => {
 
 });
 
+app.get('/health', (req, res) => {
+    res.json({
+        status: 'ok',
+        service: 'servigaco',
+        uptimeSeconds: Math.round(process.uptime()),
+        timestamp: new Date().toISOString()
+    });
+});
+
 // ------------------------
 // PDF
 // ------------------------
 
-app.post('/analizar-pdf', upload.single('pdf'), (req, res, next) => {
-    console.log('========== PDF REQUEST ==========');
-    console.log('FILE:', req.file ? {
-        originalname: req.file.originalname,
-        mimetype: req.file.mimetype,
-        size: req.file.size
-    } : 'NO FILE');
-    console.log('BODY:', req.body);
-    
-    // Pasar al controlador
+app.post('/analizar-pdf', upload.single('pdf'), (req, res) => {
     pdfController.analizarPDF(req, res);
 });
 
@@ -233,42 +233,32 @@ app.post(
 app.post('/chat-ia', async (req, res) => {
 
     if (!process.env.GEMINI_API_KEY) {
-        console.error('❌ ERROR: GEMINI_API_KEY no configurada');
+        console.error('[Chat IA] GEMINI_API_KEY no configurada');
         return res.status(500).json({ error: 'La IA no está configurada en el servidor (Falta Gemini API Key).' });
     }
 
     try {
         const { mensaje, history = [] } = req.body;
 
-        // 1. FILTRO INTELIGENTE: ¿Realmente necesitamos IA?
         const trivial = getTrivialResponse(mensaje);
         if (trivial) {
-            console.log(`💡 [AHORRO API] Respuesta local enviada para: "${mensaje}"`);
             return res.json({ reply: trivial });
         }
 
         const priceCatalog = await cargarCatalogoPreciosIA();
         const priceVersion = crypto.createHash('sha256').update(JSON.stringify(priceCatalog)).digest('hex');
 
-        // 2. CACHÉ DE RESPUESTAS (Para preguntas idénticas sin historial)
         const cacheKey = `${mensaje.toLowerCase().trim()}:${priceVersion}`;
         if (history.length === 0 && responseCache.has(cacheKey)) {
-            console.log('⚡ [CACHÉ] Respuesta servida desde memoria local.');
             return res.json({ reply: responseCache.get(cacheKey) });
         }
 
-        console.log('CHAT REQUEST RECEIVED');
-        console.log('MENSAJE:', mensaje);
-
-        // 3. LIMITAR HISTORIAL (Ventana deslizante de los últimos 6 mensajes)
         const optimizedHistory = history.slice(-6);
 
-        // Convertir historial optimizado a texto
         const historialTexto = optimizedHistory
             .map(msg => `${msg.role}: ${msg.content}`)
             .join('\n');
 
-        // Construcción del prompt unificado
         const prompt = `
 ${SYSTEM}
 
@@ -284,9 +274,6 @@ ${mensaje}
 
         const MODEL = 'gemini-2.5-flash';
 
-        console.log('API KEY EXISTS:', !!process.env.GEMINI_API_KEY);
-        console.log('USANDO MODELO:', MODEL);
-
         const response = await ai.models.generateContent({
             model: MODEL,
             contents: prompt
@@ -294,7 +281,6 @@ ${mensaje}
 
         const replyText = response.text;
 
-        // 4. GUARDAR EN CACHÉ (Si es un mensaje nuevo y la respuesta es corta)
         if (history.length === 0 && replyText.length < 500) {
             if (responseCache.size >= MAX_CACHE_SIZE) {
                 const firstKey = responseCache.keys().next().value;
@@ -308,12 +294,7 @@ ${mensaje}
         });
 
     } catch (error) {
-        console.error('========== GEMINI ERROR ==========');
-        console.error(error);
-
-        if (error.stack) {
-            console.error(error.stack);
-        }
+        console.error('[Chat IA] Error en consulta:', error);
 
         res.status(500).json({
             error: error.message || 'Error IA',
@@ -366,18 +347,18 @@ app.use((err, req, res, next) => {
 // ------------------------
 
 const server = app.listen(port, () => {
-    console.log(`🚀 Servidor corriendo en http://localhost:${port}`);
-    console.log(`📁 Frontend servido desde: ${path.join(__dirname, 'public')}`);
+    console.log(`[ServiGaco] Servidor activo en http://localhost:${port}`);
+    console.log(`[ServiGaco] Frontend servido desde: ${path.join(__dirname, 'public')}`);
 });
 
 let isShuttingDown = false;
 async function gracefulShutdown(signal) {
     if (isShuttingDown) return;
     isShuttingDown = true;
-    console.log(`\n🛑 Recibida señal ${signal}. Iniciando apagado limpio de ServiGaco...`);
+    console.log(`\n[ServiGaco] Señal ${signal} recibida. Cerrando servidor...`);
 
     server.close(() => {
-        console.log('✅ Servidor HTTP cerrado para nuevas conexiones.');
+        console.log('[ServiGaco] Servidor HTTP cerrado.');
     });
 
     try {
@@ -385,11 +366,10 @@ async function gracefulShutdown(signal) {
             await pdfController.closeBrowser();
         }
     } catch (browserErr) {
-        console.warn('⚠️ Error cerrando Chromium:', browserErr.message);
+        console.warn('[ServiGaco] Error cerrando Chromium:', browserErr.message);
     }
 
     setTimeout(() => {
-        console.log('👋 Proceso finalizado.');
         process.exit(0);
     }, 500);
 }

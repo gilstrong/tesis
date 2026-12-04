@@ -370,6 +370,7 @@ function normalizarDatosFacturaPDF(data = {}) {
         ncf: data.ncf || 'N/A',
         fecha: String(fechaStr),
         condicion: data.condicion || 'Contado',
+        operador: String(data.operador || data.atendido_por || data.usuario || '').trim(),
         tituloDocumento,
         datosCliente,
         listaItems,
@@ -417,6 +418,7 @@ const generarPDF = async (req, res) => {
             ncf,
             fecha,
             condicion,
+            operador,
             tituloDocumento,
             datosCliente,
             listaItems,
@@ -541,6 +543,7 @@ const generarPDF = async (req, res) => {
                     <p>NCF: <span style="color: #2563eb;">${escapeHtmlPdf(ncf || 'N/A')}</span></p>
                     <p>Fecha: ${escapeHtmlPdf(fecha)}</p>
                     <p style="font-size: 12px; font-weight: 600; color: #475569;">Condición: <span style="text-transform: capitalize;">${escapeHtmlPdf(condicion || 'Contado')}</span></p>
+                    ${operador ? `<p style="font-size: 12px; font-weight: 600; color: #475569;">Atendido por: ${escapeHtmlPdf(operador)}</p>` : ''}
                     <p class="invoice-valid">Válida hasta: 31/12/2026</p>
                 </div>
             </div>

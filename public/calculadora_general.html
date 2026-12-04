@@ -1692,19 +1692,23 @@
           <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
       </div>
-      <div class="p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex flex-wrap gap-4 justify-between items-center">
-        <div class="flex items-center gap-4">
+      <div class="p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex flex-wrap gap-3 justify-between items-center">
+        <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
+          <div class="relative flex-1 min-w-[210px] max-w-xs">
+            <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" aria-hidden="true"></i>
+            <input type="search" id="buscadorFacturas" placeholder="Buscar cliente, RNC, NCF u operador..." aria-label="Buscar comprobantes emitidos" class="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm focus:ring-2 focus:ring-purple-500 outline-none">
+          </div>
           <div class="flex items-center gap-2">
-            <label class="text-sm font-bold text-gray-600 dark:text-gray-300">Filtrar por Mes:</label>
+            <label for="filtroMesFacturas" class="text-sm font-bold text-gray-600 dark:text-gray-300">Mes:</label>
             <input type="month" id="filtroMesFacturas" class="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-sm focus:ring-2 focus:ring-purple-500 outline-none">
           </div>
-          <label class="sg-switch border-l border-gray-300 dark:border-gray-600 pl-4 text-sm font-bold text-gray-600 dark:text-gray-300">
+          <label class="sg-switch border-l border-gray-300 dark:border-gray-600 pl-3 text-sm font-bold text-gray-600 dark:text-gray-300">
             <input type="checkbox" role="switch" id="checkOcultarAnuladas">
             <span class="sg-switch-track" aria-hidden="true"><span class="sg-switch-thumb"></span></span>
             <span class="sg-switch-label">Ocultar Anuladas</span>
           </label>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button id="btnBackupFacturas" class="px-4 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded-lg font-bold text-sm flex items-center gap-2 shadow-sm transition-all" title="Descargar copia de seguridad completa">
             <span><i class="ti ti-device-floppy" aria-hidden="true"></i></span> Backup JSON
           </button>
@@ -1720,6 +1724,24 @@
           <button id="btnReporteIT1PDF" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-sm flex items-center gap-2 shadow-sm transition-all">
             <span><i class="ti ti-book" aria-hidden="true"></i></span> IT-1 PDF
           </button>
+        </div>
+      </div>
+      <div id="resumenCierreDiario" class="px-4 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/80 grid grid-cols-2 sm:grid-cols-4 gap-3 flex-shrink-0">
+        <div class="rounded-xl bg-slate-50 dark:bg-gray-900/70 border border-slate-200 dark:border-gray-700 px-3 py-2">
+          <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-gray-400">Emitidas Hoy</p>
+          <p id="cierreEmitidasHoy" class="text-base font-black text-slate-800 dark:text-white tabular-nums">0</p>
+        </div>
+        <div class="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 px-3 py-2">
+          <p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Facturado Hoy</p>
+          <p id="cierreTotalHoy" class="text-base font-black text-emerald-800 dark:text-emerald-300 tabular-nums">RD$0.00</p>
+        </div>
+        <div class="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 px-3 py-2">
+          <p class="text-[11px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400">ITBIS / Imp. Hoy</p>
+          <p id="cierreItbisHoy" class="text-base font-black text-blue-800 dark:text-blue-300 tabular-nums">RD$0.00</p>
+        </div>
+        <div class="rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 px-3 py-2">
+          <p class="text-[11px] font-bold uppercase tracking-wide text-rose-700 dark:text-rose-400">Anuladas / NC Hoy</p>
+          <p id="cierreAnuladasHoy" class="text-base font-black text-rose-700 dark:text-rose-300 tabular-nums">0</p>
         </div>
       </div>
       <div class="p-0 overflow-y-auto flex-grow bg-gray-100 dark:bg-gray-900">

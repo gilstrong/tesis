@@ -105,6 +105,7 @@ const scLegacy = norm({
   fecha_facturacion: '2025-09-10',
   razon_social: 'Ferreteria Antigua CxA',
   rnc_cliente: '101333444',
+  operador: 'cajero_turno1',
   productos: [{ concepto: 'Talonarios', unidades: 5, precio_unitario: 400, importe: 2000 }],
   descuento_total: 100,
   itbis_total: 342,
@@ -113,6 +114,7 @@ const scLegacy = norm({
 assert.strictEqual(scLegacy.datosCliente.nombre, 'Ferreteria Antigua CxA');
 assert.strictEqual(scLegacy.listaItems[0].precio, 2000);
 assert.strictEqual(scLegacy.total, 2242);
+assert.strictEqual(scLegacy.operador, 'cajero_turno1');
 console.log('   ✅ Normalización y cálculos de facturas verificados (5 escenarios).');
 
 console.log('\n🎉 ¡Todos los tests pasaron exitosamente (5/5 secciones verificadas)!');

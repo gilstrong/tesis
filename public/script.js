@@ -2251,6 +2251,18 @@ async function guardarTesisEnFirebase() {
   }
 }
 
+function obtenerOperadorActualTesis() {
+  try {
+    const user = (typeof auth !== 'undefined' && auth) ? auth.currentUser : null;
+    if (!user) return 'Mostrador';
+    if (user.displayName && user.displayName.trim()) return user.displayName.trim();
+    if (user.email) return user.email.split('@')[0];
+    return 'Mostrador';
+  } catch {
+    return 'Mostrador';
+  }
+}
+
 async function confirmarGuardarTesis() {
   const nombre = document.getElementById('inputNombreTesis').value || "Cliente Tesis";
   document.getElementById('modalGuardarTesis').classList.add('hidden');
@@ -2278,6 +2290,7 @@ async function confirmarGuardarTesis() {
     timestamp: firebase.database.ServerValue.TIMESTAMP,
     tipo: "Tesis",
     nombre: nombre,
+    operador: obtenerOperadorActualTesis(),
     total: datosParaGuardar.total,
     descripcion: `Tesis: ${inputs.tomos} tomos, ${nombreColor(inputs.tamano)}, ${nombreColor(inputs.papel)}, ${nombreColor(inputs.tipoEmpastado)}`,
     detalle_tecnico: datosParaGuardar.detalle,
@@ -2681,7 +2694,7 @@ async function procesarLogin(e) {
   try {
     await auth.signInWithEmailAndPassword(email, pass);
     document.getElementById('modalLogin').classList.add('hidden');
-    mostrarNotificacion('¡Bienvenido de nuevo!', 'success');
+    mostrarNotificacion('Sesión iniciada', 'success');
     document.getElementById('formLogin').reset();
   } catch (error) {
     console.error(error);
