@@ -2952,8 +2952,8 @@ async function generarFacturaFinal() {
     }
     // -----------------------------------
 
-    // 2. Crear objeto Factura
-    const factura = {
+    // 2. Crear objeto Factura y normalizar detalle/totales sin alterar NCF ni total
+    const facturaBase = {
       ...cotizacionAFacturar,
       tipo_documento: 'Factura',
       ncf: ncfCompleto,
@@ -2961,6 +2961,13 @@ async function generarFacturaFinal() {
       razon_social: nombre,
       fecha_facturacion: new Date().toISOString(),
       origen_cotizacion: cotizacionAFacturar.id
+    };
+    const datosFactura = prepararDatosFactura(facturaBase);
+    const factura = {
+      ...facturaBase,
+      items: datosFactura.items,
+      subtotal: datosFactura.subtotal,
+      impuesto: datosFactura.impuesto
     };
 
     // 3. Guardar en nodo 'facturas'
@@ -2985,8 +2992,8 @@ async function generarFacturaFinal() {
         rnc_cliente:       factura.rnc_cliente || rnc,
         ncf:               ncfCompleto,
         total:             factura.total,
-        itbis:             factura.impuesto || 0,
-        subtotal:          factura.subtotal || 0,
+        itbis:             datosFactura.impuesto,
+        subtotal:          datosFactura.subtotal,
         tipo_ncf:          tipoNCF,
         estado:            'activa',
         fecha_facturacion: factura.fecha_facturacion,
@@ -3134,7 +3141,8 @@ function renderizarFacturas() {
         etiquetaEstado = `<span class="text-xs text-purple-600 dark:text-purple-400 font-bold border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-900/30 px-2 py-1 rounded">${window.servigacoIcon('arrow-left')} Nota Crédito</span>`;
     } else {
         etiquetaEstado = `
-          <button onclick="imprimirFactura('${f.id}')" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-1 rounded border border-blue-200 transition-colors font-bold mr-2">${window.servigacoIcon('printer')} Imprimir</button>
+          <button onclick="imprimirFactura('${f.id}')" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-1 rounded border border-blue-200 transition-colors font-bold">${window.servigacoIcon('printer')} Imprimir</button>
+          <button onclick="descargarPDFFactura('${f.id}')" class="text-xs bg-emerald-100 hover:bg-emerald-200 text-emerald-700 px-3 py-1 rounded border border-emerald-200 transition-colors font-bold">${window.servigacoIcon('file-text')} PDF</button>
           <button onclick="anularFactura('${f.id}')" class="text-xs bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1 rounded border border-red-200 transition-colors font-bold">${window.servigacoIcon('ban')} Anular</button>
         `;
     }
@@ -3165,6 +3173,298 @@ function renderizarFacturas() {
   totalLabel.textContent = `Total Facturado: RD$${sumaTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 }
 
+function parsearMontoFactura(valor, fallback = 0) {
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : fallback;
+  if (typeof valor === 'string') {
+    const limpio = valor.replace(/RD\$/gi, '').replace(/,/g, '').trim();
+    if (!limpio) return fallback;
+    const n = Number(limpio);
+    return Number.isFinite(n) ? n : fallback;
+  }
+  return fallback;
+}
+
+function redondearDosDecimales(valor) {
+  return Math.round((Number(valor || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function extraerColeccionItemsFactura(factura) {
+  if (!factura || typeof factura !== 'object') return [];
+  const fuentes = [factura.items, factura.productos, factura.servicios, factura.detalles];
+  for (const fuente of fuentes) {
+    if (Array.isArray(fuente) && fuente.length > 0) return fuente;
+    if (fuente && typeof fuente === 'object' && !Array.isArray(fuente)) {
+      const valores = Object.values(fuente).filter(Boolean);
+      if (valores.length > 0) return valores;
+    }
+  }
+  return [];
+}
+
+function normalizarItemFactura(rawItem) {
+  const item = rawItem && typeof rawItem === 'object' ? rawItem : {};
+  const cantidadRaw = parsearMontoFactura(item.cantidad ?? item.qty ?? item.unidades, 1);
+  const cantidad = cantidadRaw > 0 ? cantidadRaw : 1;
+
+  const importeExplicito = item.precio ?? item.importe ?? item.subtotal ?? item.total;
+  const unitarioExplicito = item.precioUnitario ?? item.precio_unitario ?? item.valorUnitario ?? item.precioUnit ?? item.valor;
+
+  let precioUnitario = unitarioExplicito !== undefined && unitarioExplicito !== null && unitarioExplicito !== ''
+    ? parsearMontoFactura(unitarioExplicito, 0)
+    : 0;
+  let precio = importeExplicito !== undefined && importeExplicito !== null && importeExplicito !== ''
+    ? parsearMontoFactura(importeExplicito, 0)
+    : 0;
+
+  if (precio === 0 && precioUnitario !== 0) {
+    precio = redondearDosDecimales(precioUnitario * cantidad);
+  }
+  if (precioUnitario === 0 && precio !== 0) {
+    precioUnitario = redondearDosDecimales(precio / cantidad);
+  }
+
+  return {
+    nombre: String(item.nombre || item.servicio || item.producto || item.concepto || item.titulo || 'Servicio').trim(),
+    descripcion: String(item.descripcion || item.detalle || item.detalle_tecnico || '').trim(),
+    cantidad,
+    precioUnitario: redondearDosDecimales(precioUnitario),
+    precio: redondearDosDecimales(precio),
+    exento: Boolean(item.exento)
+  };
+}
+
+function reconstruirItemsTesisFactura(factura) {
+  const s = factura?.snapshotPrecio;
+  const items = [];
+  if (s && typeof s === 'object') {
+    const tomos = Math.max(1, parsearMontoFactura(s.tomos ?? factura.inputs?.tomos, 1));
+    const impresion = parsearMontoFactura(s.impresion, 0);
+    if (impresion > 0) {
+      items.push({
+        nombre: 'Impresión Tesis',
+        descripcion: String(s.detalleImpresion || factura.inputs?.papel || '').trim(),
+        cantidad: tomos,
+        precioUnitario: redondearDosDecimales(impresion),
+        precio: redondearDosDecimales(impresion * tomos),
+        exento: Boolean(factura.exento)
+      });
+    }
+
+    const empastado = parsearMontoFactura(s.empastado, 0);
+    if (empastado > 0) {
+      const esEspiral = s.tipoEmp === 'espiral';
+      const color = s.colorTapa ? ` (${String(s.colorTapa).replace(/_/g, ' ')})` : '';
+      const unitEmp = parsearMontoFactura(s.costoUnitario, 0) || (empastado / tomos);
+      items.push({
+        nombre: esEspiral ? 'Encuadernado' : 'Empastado',
+        descripcion: esEspiral ? 'Encuadernado Espiral' : `Tapa dura${color}`,
+        cantidad: tomos,
+        precioUnitario: redondearDosDecimales(unitEmp),
+        precio: redondearDosDecimales(empastado),
+        exento: Boolean(factura.exento)
+      });
+    }
+
+    const lomoVal = parsearMontoFactura(s.lomoVal, 0);
+    if ((s.lomo === 'si' || s.lomo === true) && lomoVal > 0) {
+      items.push({
+        nombre: 'Lomo',
+        descripcion: 'Rotulación / Lomo incluido',
+        cantidad: tomos,
+        precioUnitario: redondearDosDecimales(lomoVal / tomos),
+        precio: redondearDosDecimales(lomoVal),
+        exento: Boolean(factura.exento)
+      });
+    }
+
+    const cdVal = parsearMontoFactura(s.cdVal, 0);
+    const cantCd = Math.max(1, parsearMontoFactura(s.cantidadCd, 1));
+    if ((s.cd === 'si' || s.cd === true) && cdVal > 0) {
+      items.push({
+        nombre: 'CD',
+        descripcion: `${cantCd} unidad(es)`,
+        cantidad: cantCd,
+        precioUnitario: redondearDosDecimales(cdVal / cantCd),
+        precio: redondearDosDecimales(cdVal),
+        exento: Boolean(factura.exento)
+      });
+    }
+
+    if (Array.isArray(s.serviciosConfigurados)) {
+      s.serviciosConfigurados.forEach(srv => {
+        const srvTotal = parsearMontoFactura(srv.total, 0);
+        const srvCant = Math.max(1, parsearMontoFactura(srv.quantity, 1));
+        items.push({
+          nombre: String(srv.name || 'Servicio adicional').trim(),
+          descripcion: String(srv.detail || '').trim(),
+          cantidad: srvCant,
+          precioUnitario: redondearDosDecimales(srvTotal / srvCant),
+          precio: redondearDosDecimales(srvTotal),
+          exento: Boolean(factura.exento)
+        });
+      });
+    }
+  }
+
+  if (items.length > 0) {
+    const totalGuardado = Math.abs(parsearMontoFactura(factura.total, 0));
+    const suma = items.reduce((acc, it) => acc + it.precio, 0);
+    if (totalGuardado > 0 && Math.abs(totalGuardado - suma) > 0.01 && Math.abs(totalGuardado - suma) <= 5) {
+      const ajuste = redondearDosDecimales(totalGuardado - suma);
+      items[0].precio = redondearDosDecimales(items[0].precio + ajuste);
+      items[0].precioUnitario = redondearDosDecimales(items[0].precio / items[0].cantidad);
+    }
+    return items;
+  }
+
+  const totalRespaldo = Math.abs(parsearMontoFactura(factura?.total, 0));
+  const cantRespaldo = Math.max(1, parsearMontoFactura(factura?.inputs?.tomos ?? factura?.cantidad, 1));
+  return [{
+    nombre: factura?.tipo === 'Tesis' ? 'Trabajo de Tesis' : String(factura?.concepto || 'Servicio Facturado'),
+    descripcion: String(factura?.detalle_tecnico || factura?.descripcion || '').trim(),
+    cantidad: cantRespaldo,
+    precioUnitario: redondearDosDecimales(totalRespaldo / cantRespaldo),
+    precio: redondearDosDecimales(totalRespaldo),
+    exento: Boolean(factura?.exento)
+  }];
+}
+
+function normalizarItemsFactura(factura) {
+  const coleccion = extraerColeccionItemsFactura(factura);
+  if (coleccion.length > 0) {
+    return coleccion.map(normalizarItemFactura);
+  }
+  return reconstruirItemsTesisFactura(factura);
+}
+
+/**
+ * Única fuente de verdad compartida entre Imprimir, Descargar PDF y guardar nuevas facturas.
+ */
+function prepararDatosFactura(factura) {
+  const ncf = factura?.ncf || 'N/A';
+  const ncfPrefix = factura?.ncf ? String(factura.ncf).substring(0, 3).toUpperCase() : '';
+  const esNotaCredito = ncfPrefix === 'B04' || factura?.tipo_documento === 'Nota de Crédito';
+  const ncfAfectado = factura?.ncf_modificado ? String(factura.ncf_modificado).substring(0, 3).toUpperCase() : '';
+  const tipoFiscal = (esNotaCredito && ncfAfectado) ? ncfAfectado : ncfPrefix;
+
+  let tituloDocumento = 'FACTURA';
+  if (ncfPrefix === 'B01') tituloDocumento = 'FACTURA DE CRÉDITO FISCAL';
+  else if (ncfPrefix === 'B02') tituloDocumento = 'FACTURA DE CONSUMO';
+  else if (ncfPrefix === 'B14') tituloDocumento = 'REGÍMENES ESPECIALES';
+  else if (ncfPrefix === 'B15') tituloDocumento = 'GUBERNAMENTAL';
+  else if (ncfPrefix === 'B04') tituloDocumento = 'NOTA DE CRÉDITO';
+
+  const items = normalizarItemsFactura(factura);
+  const sumaItems = redondearDosDecimales(items.reduce((s, i) => s + i.precio, 0));
+  const descuentoRaw = Math.max(0, parsearMontoFactura(factura?.descuento ?? factura?.descuento_total, 0));
+
+  const hasTotalGuardado = factura?.total !== undefined && factura?.total !== null && factura?.total !== '';
+  const totalGuardadoRaw = hasTotalGuardado ? parsearMontoFactura(factura.total, 0) : null;
+  const totalGuardadoAbs = totalGuardadoRaw !== null ? Math.abs(totalGuardadoRaw) : null;
+
+  const todosItemsExentos = items.length > 0 && items.every(i => i.exento === true);
+  const esExento = (tipoFiscal === 'B14') || (factura?.exento === true) || todosItemsExentos;
+  const tasaFiscal = esExento ? 0 : (tipoFiscal === 'B15' ? 0.10 : 0.18);
+  const nombreImpuesto = esExento ? 'Exento' : (tipoFiscal === 'B15' ? 'ISR (10%)' : 'ITBIS (18%)');
+
+  const impuestoExplicitoRaw = factura?.impuesto ?? factura?.itbis ?? factura?.itbis_total;
+  const tieneSubtotalExplicito = factura?.subtotal !== undefined && factura?.subtotal !== null && factura?.subtotal !== '';
+  const tieneImpuestoExplicito = impuestoExplicitoRaw !== undefined && impuestoExplicitoRaw !== null && impuestoExplicitoRaw !== '';
+
+  let subtotal = sumaItems;
+  let descuento = redondearDosDecimales(descuentoRaw);
+  let impuesto = 0;
+  let total = totalGuardadoAbs !== null ? redondearDosDecimales(totalGuardadoAbs) : redondearDosDecimales(Math.max(0, sumaItems - descuento));
+
+  if (tieneSubtotalExplicito && tieneImpuestoExplicito) {
+    subtotal = redondearDosDecimales(Math.abs(parsearMontoFactura(factura.subtotal, sumaItems)));
+    impuesto = redondearDosDecimales(Math.abs(parsearMontoFactura(impuestoExplicitoRaw, 0)));
+    total = totalGuardadoAbs !== null
+      ? redondearDosDecimales(totalGuardadoAbs)
+      : redondearDosDecimales(Math.max(0, subtotal - descuento + impuesto));
+  } else if (esExento || tasaFiscal === 0) {
+    subtotal = sumaItems;
+    impuesto = 0;
+    total = totalGuardadoAbs !== null
+      ? redondearDosDecimales(totalGuardadoAbs)
+      : redondearDosDecimales(Math.max(0, subtotal - descuento));
+  } else if (factura?.tipoComprobante === 'fiscal' || (totalGuardadoAbs !== null && totalGuardadoAbs > Math.max(0, sumaItems - descuento) + 0.05)) {
+    subtotal = sumaItems;
+    const base = Math.max(0, subtotal - descuento);
+    impuesto = totalGuardadoAbs !== null
+      ? redondearDosDecimales(Math.max(0, totalGuardadoAbs - base))
+      : redondearDosDecimales(base * tasaFiscal);
+    total = totalGuardadoAbs !== null
+      ? redondearDosDecimales(totalGuardadoAbs)
+      : redondearDosDecimales(base + impuesto);
+  } else if (['B01', 'B02', ''].includes(tipoFiscal) && tasaFiscal === 0.18) {
+    // Facturas B01/B02 provenientes de cotizaciones «Sin comprobante» o históricas:
+    // Mantener el total original y desglosar el ITBIS incluido (Base = total / 1.18, ITBIS = total - Base),
+    // aplicando el desglose únicamente a conceptos gravados (excluyendo ítems exentos).
+    const montoFinal = totalGuardadoAbs !== null
+      ? redondearDosDecimales(totalGuardadoAbs)
+      : redondearDosDecimales(Math.max(0, sumaItems - descuento));
+    const sumaGravada = items.filter(i => !i.exento).reduce((s, i) => s + i.precio, 0);
+    const sumaExenta = items.filter(i => i.exento).reduce((s, i) => s + i.precio, 0);
+    const proporcionGravada = sumaItems > 0 ? Math.min(1, Math.max(0, sumaGravada / sumaItems)) : 1;
+
+    const porcionGravada = montoFinal * proporcionGravada;
+    const porcionExenta = sumaItems > 0 ? (montoFinal - porcionGravada) : (sumaExenta > 0 ? montoFinal : 0);
+    const baseGravada = porcionGravada / 1.18;
+    const baseTotal = redondearDosDecimales(baseGravada + porcionExenta);
+
+    descuento = descuentoRaw > 0 ? redondearDosDecimales(descuentoRaw / (1 + (0.18 * proporcionGravada))) : 0;
+    subtotal = redondearDosDecimales(baseTotal + descuento);
+    impuesto = redondearDosDecimales(Math.max(0, montoFinal - (subtotal - descuento)));
+    total = montoFinal;
+  } else {
+    // Gubernamental B15 sin recargo previo explícito
+    const montoFinal = totalGuardadoAbs !== null
+      ? redondearDosDecimales(totalGuardadoAbs)
+      : redondearDosDecimales(Math.max(0, sumaItems - descuento));
+    const base = montoFinal / (1 + tasaFiscal);
+    descuento = descuentoRaw > 0 ? redondearDosDecimales(descuentoRaw / (1 + tasaFiscal)) : 0;
+    subtotal = redondearDosDecimales(base + descuento);
+    impuesto = redondearDosDecimales(Math.max(0, montoFinal - (subtotal - descuento)));
+    total = montoFinal;
+  }
+
+  const fechaObj = new Date(factura?.fecha_facturacion || factura?.fecha || Date.now());
+  const fecha = Number.isNaN(fechaObj.getTime())
+    ? new Date().toLocaleDateString('es-DO')
+    : fechaObj.toLocaleDateString('es-DO');
+
+  return {
+    ncf,
+    ncfModificado: factura?.ncf_modificado || '',
+    esNotaCredito,
+    tituloDocumento,
+    fecha,
+    condicion: factura?.condicion || 'Contado',
+    cliente: {
+      nombre: factura?.razon_social || factura?.cliente?.nombre || (typeof factura?.cliente === 'string' ? factura.cliente : '') || factura?.nombre || 'Cliente General',
+      rnc: factura?.rnc_cliente || factura?.cliente?.rnc || factura?.rnc || 'N/A',
+      telefono: factura?.telefono_cliente || factura?.cliente?.telefono || factura?.telefono || 'N/A'
+    },
+    items,
+    subtotal,
+    descuento,
+    impuesto,
+    nombreImpuesto,
+    impuestos: [{ nombre: nombreImpuesto, monto: impuesto }],
+    total
+  };
+}
+
+window.ServigacoFacturaUtils = {
+  normalizarItemsFactura,
+  prepararDatosFactura
+};
+
+function formatearMonedaFactura(valor) {
+  return redondearDosDecimales(valor).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
 async function imprimirFactura(idFactura) {
   const factura = todasLasFacturas.find(f => f.id === idFactura);
   if (!factura) return;
@@ -3193,57 +3493,27 @@ async function imprimirFactura(idFactura) {
     toDataUrl('firma.png')
   ]);
 
-  const fecha = new Date(factura.fecha_facturacion).toLocaleDateString('es-DO');
-  // Asegurar que items sea un array (Firebase a veces devuelve objetos si las claves son numéricas)
-  const items = Array.isArray(factura.items) ? factura.items : (factura.items ? Object.values(factura.items) : []);
-  
-  const subtotal = items.reduce((s, i) => s + (i.precio || 0), 0);
-  
-  // Recalcular impuestos basados en el NCF para visualización correcta
-  let impuesto = 0;
-  let nombreImpuesto = 'ITBIS (18%)';
-  const ncfPrefix = factura.ncf ? factura.ncf.substring(0, 3) : '';
-  const esNotaCredito = ncfPrefix === 'B04';
-  const ncfAfectado = factura.ncf_modificado ? factura.ncf_modificado.substring(0, 3) : '';
-  
-  if (['B01', 'B02'].includes(ncfPrefix) || (esNotaCredito && ['B01', 'B02'].includes(ncfAfectado))) {
-     impuesto = subtotal * 0.18;
-  } else if (ncfPrefix === 'B15' || (esNotaCredito && ncfAfectado === 'B15')) {
-     impuesto = subtotal * 0.10;
-     nombreImpuesto = 'ISR (10%)';
-  } else if (ncfPrefix === 'B14' || (esNotaCredito && ncfAfectado === 'B14')) {
-     impuesto = 0;
-     nombreImpuesto = 'Exento';
-  } else {
-     impuesto = subtotal * 0.18; // Fallback estándar
-  }
-  
-  const total = subtotal + impuesto;
-  
-  // Determinar título del documento según NCF
-  let tituloDoc = 'FACTURA';
-  if (ncfPrefix === 'B01') tituloDoc = 'FACTURA DE CRÉDITO FISCAL';
-  else if (ncfPrefix === 'B02') tituloDoc = 'FACTURA DE CONSUMO';
-  else if (ncfPrefix === 'B14') tituloDoc = 'REGÍMENES ESPECIALES';
-  else if (ncfPrefix === 'B15') tituloDoc = 'GUBERNAMENTAL';
-  else if (ncfPrefix === 'B04') tituloDoc = 'NOTA DE CRÉDITO';
-
-  const filasHTML = items.map(item => `
+  const datos = prepararDatosFactura(factura);
+  const filasHTML = datos.items.map(item => `
     <tr>
-      <td>${item.nombre}</td>
-      <td>${item.descripcion || ''}</td>
-      <td style="text-align: center;">${item.cantidad || 1}</td>
-      <td style="text-align: right;">RD$${(item.precioUnitario || 0).toFixed(2)}</td>
-      <td style="text-align: right;">RD$${(item.precio || 0).toFixed(2)}</td>
+      <td>${escapeHtml(item.nombre)}</td>
+      <td>${escapeHtml(item.descripcion || '')}</td>
+      <td style="text-align: center;">${item.cantidad}</td>
+      <td style="text-align: right;">RD$${formatearMonedaFactura(item.precioUnitario)}</td>
+      <td style="text-align: right;">RD$${formatearMonedaFactura(item.precio)}</td>
     </tr>
   `).join('');
+
+  const descuentoHTML = datos.descuento > 0
+    ? `<div class="totals-row"><span>Descuento:</span><span>-RD$${formatearMonedaFactura(datos.descuento)}</span></div>`
+    : '';
 
   const html = `
     <!DOCTYPE html>
     <html lang="es">
     <head>
       <meta charset="utf-8">
-      <title>Factura ${factura.ncf}</title>
+      <title>Factura ${escapeHtml(datos.ncf)}</title>
       <style>
         body { font-family: Arial, sans-serif; padding: 40px; max-width: 900px; margin: 0 auto; color: #333; }
         .header { display: flex; justify-content: space-between; margin-bottom: 40px; border-bottom: 2px solid #2563eb; padding-bottom: 20px; }
@@ -3278,25 +3548,26 @@ async function imprimirFactura(idFactura) {
           <p>Santo Domingo, República Dominicana</p>
         </div>
         <div class="invoice-info">
-          <h2>${tituloDoc}</h2>
-          <p>NCF: ${factura.ncf}</p>
-          <p>Fecha: ${fecha}</p>
+          <h2>${escapeHtml(datos.tituloDocumento)}</h2>
+          <p>NCF: ${escapeHtml(datos.ncf)}</p>
+          <p>Fecha: ${escapeHtml(datos.fecha)}</p>
           <p style="color: #64748b; font-size: 12px; margin-top: 5px;">Válida hasta: 31/12/2026</p>
         </div>
       </div>
       <div class="client-box">
         <h3>Datos del Cliente</h3>
-        <p>Razón Social: <span style="color: #1e3a8a;">${factura.razon_social}</span></p>
-        <p>RNC / Cédula: ${factura.rnc_cliente}</p>
+        <p>Razón Social: <span style="color: #1e3a8a;">${escapeHtml(datos.cliente.nombre)}</span></p>
+        <p>RNC / Cédula: ${escapeHtml(datos.cliente.rnc)}</p>
       </div>
       <table>
         <thead><tr><th>Servicio</th><th>Descripción</th><th style="text-align: center;">Cant.</th><th style="text-align: right;">Precio Unit.</th><th style="text-align: right;">Total</th></tr></thead>
         <tbody>${filasHTML}</tbody>
       </table>
       <div class="totals">
-        <div class="totals-row"><span>Subtotal:</span><span>RD$${subtotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</span></div>
-        <div class="totals-row"><span>${nombreImpuesto}:</span><span>RD$${impuesto.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</span></div>
-        <div class="totals-row final"><strong>TOTAL:</strong><strong>RD$${total.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</strong></div>
+        <div class="totals-row"><span>Subtotal:</span><span>RD$${formatearMonedaFactura(datos.subtotal)}</span></div>
+        ${descuentoHTML}
+        <div class="totals-row"><span>${escapeHtml(datos.nombreImpuesto)}:</span><span>RD$${formatearMonedaFactura(datos.impuesto)}</span></div>
+        <div class="totals-row final"><strong>TOTAL:</strong><strong>RD$${formatearMonedaFactura(datos.total)}</strong></div>
       </div>
       <div class="firma-sello">
         <div class="bloque">
@@ -3317,6 +3588,55 @@ async function imprimirFactura(idFactura) {
   ventana.document.write(html);
   ventana.document.close();
   setTimeout(() => ventana.print(), 500);
+}
+
+async function descargarPDFFactura(idFactura) {
+  const factura = todasLasFacturas.find(f => f.id === idFactura);
+  if (!factura) return;
+
+  const datos = prepararDatosFactura(factura);
+  const endpoint = window.location.port === '5500' ? 'http://localhost:3000/generar-pdf' : '/generar-pdf';
+  const ncfLimpio = String(datos.ncf || 'Generada').replace(/[^a-zA-Z0-9\-_]/g, '');
+
+  try {
+    mostrarNotificacion('⏳ Generando PDF de factura...', 'info');
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ncf: datos.ncf,
+        fecha: datos.fecha,
+        tituloDocumento: datos.tituloDocumento,
+        condicion: datos.condicion,
+        cliente: datos.cliente,
+        items: datos.items,
+        subtotal: datos.subtotal,
+        descuento: datos.descuento,
+        impuestos: datos.impuestos,
+        total: datos.total
+      })
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.error || `Error HTTP ${response.status} al generar PDF`);
+    }
+
+    const pdfBlob = await response.blob();
+    const url = window.URL.createObjectURL(pdfBlob);
+    const a = document.createElement('a');
+    a.style.display = 'none';
+    a.href = url;
+    a.download = `Factura_${ncfLimpio}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    a.remove();
+    mostrarNotificacion(`✅ PDF Factura_${ncfLimpio}.pdf descargado`, 'success');
+  } catch (error) {
+    console.error('Error descargando PDF de factura:', error);
+    mostrarNotificacion('Error al generar PDF: ' + error.message, 'error');
+  }
 }
 
 async function anularFactura(idFactura) {
