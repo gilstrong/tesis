@@ -25,27 +25,21 @@ class ServiGacoNav extends HTMLElement {
               </li>
               <li class="sg-tabbar-follow" aria-hidden="true"></li>
             </ul>
+            <div class="nav-actions sg-nav-utilities" role="group" aria-label="Acciones de navegación">
+              <button id="btnSettings" type="button" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none rounded-lg text-sm p-2.5 mr-1 transition-all sg-nav-settings" title="Configuración" aria-label="Configuración">
+                <i class="ti ti-settings text-lg" aria-hidden="true"></i>
+              </button>
+
+              <button id="theme-toggle" type="button" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 rounded-lg text-sm p-2.5 mr-2 transition-all duration-300">
+                <i id="theme-toggle-dark-icon" class="ti ti-moon text-xl hidden" aria-hidden="true"></i>
+                <i id="theme-toggle-light-icon" class="ti ti-sun text-xl hidden" aria-hidden="true"></i>
+              </button>
+              <button id="btnAuthNav" type="button" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none rounded-lg text-sm p-2.5 mr-1 transition-all" title="Acceso Empleados" aria-label="Acceso de empleados">
+                <span id="iconAuth"><i class="ti ti-lock" aria-hidden="true"></i></span>
+              </button>
+            </div>
           </div>
 
-          <div class="nav-actions sg-nav-actions">
-            <!-- Botón Login/Logout (Seguridad) -->
-            <button id="btnAuthNav" type="button" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none rounded-lg text-sm p-2.5 mr-1 transition-all" title="Acceso Empleados" aria-label="Acceso de empleados">
-              <span id="iconAuth"><i class="ti ti-lock" aria-hidden="true"></i></span>
-            </button>
-
-            <!-- Botón Configuración -->
-            <button id="btnSettings" type="button" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none rounded-lg text-sm p-2.5 mr-1 transition-all sg-nav-settings" title="Configuración" aria-label="Configuración">
-              <i class="ti ti-settings text-lg" aria-hidden="true"></i>
-              <span class="sg-nav-settings-label">Configuración</span>
-            </button>
-
-            <!-- Botón Dark Mode -->
-            <button id="theme-toggle" type="button" aria-label="Cambiar tema" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 rounded-lg text-sm p-2.5 mr-2 transition-all duration-300">
-              <i id="theme-toggle-dark-icon" class="ti ti-moon text-xl hidden" aria-hidden="true"></i>
-              <i id="theme-toggle-light-icon" class="ti ti-sun text-xl hidden" aria-hidden="true"></i>
-            </button>
-
-          </div>
         </div>
       </nav>
     `;
@@ -105,11 +99,12 @@ class ServiGacoNav extends HTMLElement {
 
         const listRect = navLinks.getBoundingClientRect();
         const linkRect = link.getBoundingClientRect();
-        if (!listRect.width || !linkRect.width || !linkRect.height) return;
+        const indicatorWidth = nav.querySelector('.sg-tabbar-follow')?.getBoundingClientRect().width || 0;
+        if (!listRect.width || !linkRect.width || !linkRect.height || !indicatorWidth) return;
 
         navLinks.style.setProperty(
           '--sg-tabbar-indicator-x',
-          `${linkRect.left - listRect.left + linkRect.width / 2 - 40}px`
+          `${linkRect.left - listRect.left + linkRect.width / 2 - indicatorWidth / 2}px`
         );
       };
 
@@ -206,6 +201,13 @@ class ServiGacoNav extends HTMLElement {
     const themeToggleBtn = this.querySelector('#theme-toggle');
     const darkIcon = this.querySelector('#theme-toggle-dark-icon');
     const lightIcon = this.querySelector('#theme-toggle-light-icon');
+    const updateThemeToggleLabel = () => {
+      const label = document.documentElement.classList.contains('dark')
+        ? 'Cambiar a modo claro'
+        : 'Cambiar a modo oscuro';
+      themeToggleBtn?.setAttribute('aria-label', label);
+      themeToggleBtn?.setAttribute('title', label);
+    };
 
     // Verificar tema inicial
     if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -215,6 +217,7 @@ class ServiGacoNav extends HTMLElement {
       document.documentElement.classList.remove('dark');
       darkIcon.classList.remove('hidden');
     }
+    updateThemeToggleLabel();
 
     if (themeToggleBtn) {
       themeToggleBtn.addEventListener('click', () => {
@@ -238,6 +241,7 @@ class ServiGacoNav extends HTMLElement {
             localStorage.setItem('color-theme', 'dark');
           }
         }
+        updateThemeToggleLabel();
       });
     }
 
