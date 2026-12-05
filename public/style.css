@@ -2001,12 +2001,6 @@ servigaco-nav {
   navigation: auto;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  @view-transition {
-    navigation: none;
-  }
-}
-
 ::view-transition-group(servigaco-navbar) {
   animation-duration: 320ms;
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
@@ -2036,6 +2030,7 @@ servigaco-nav {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+    animation-duration: 0.01ms !important;
   }
 }
 
@@ -2673,12 +2668,22 @@ servigaco-nav {
 
 .cotizacion-count {
   background: var(--accent-orange);
-  color: white;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.9rem;
-  font-weight: 600;
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
   margin-left: var(--spacing-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.65rem;
+}
+
+.cotizacion-header h2 .editing-indicator {
+  -webkit-text-fill-color: currentColor;
 }
 
 .cotizacion-tabla-container {
@@ -2829,25 +2834,221 @@ servigaco-nav {
   font-weight: 600;
 }
 
+.cotizacion-tabla button {
+  margin-top: 0;
+}
+
 /* Responsive para tabla */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
+  .cotizacion-header h2 {
+    font-size: 1.25rem;
+  }
+
+  .cotizacion-tabla-container {
+    overflow-x: visible;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
   .cotizacion-tabla {
+    border-collapse: separate;
+    box-shadow: none;
+    background: transparent !important;
+    font-size: 0.9rem;
+  }
+
+  .cotizacion-tabla thead {
+    display: none;
+  }
+
+  .cotizacion-tabla tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "name action"
+      "desc desc"
+      "qty total"
+      "unit total";
+    gap: 8px 12px;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-secondary);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) td {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    text-align: left !important;
+  }
+
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) td:nth-child(1) {
+    grid-area: name;
+    font-size: 1rem;
+    font-weight: 700;
+    align-self: center;
+    word-break: normal;
+  }
+
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) td:nth-child(6) {
+    grid-area: action;
+    align-self: start;
+    justify-self: end;
+  }
+
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) td:nth-child(2) {
+    grid-area: desc;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    word-break: normal;
+  }
+
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) td:nth-child(3) {
+    grid-area: qty;
+    align-self: center;
+  }
+
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) td:nth-child(3) > div {
+    justify-content: flex-start;
+  }
+
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) td:nth-child(4) {
+    grid-area: unit;
     font-size: 0.8rem;
+    color: var(--text-secondary);
   }
 
-  .cotizacion-tabla th,
-  .cotizacion-tabla td {
-    padding: var(--spacing-sm);
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) td:nth-child(4)::before {
+    content: "Unit.: ";
+    font-weight: 600;
   }
 
-  .cotizacion-tabla th:nth-child(1),
-  .cotizacion-tabla td:nth-child(1) {
-    min-width: 120px;
+  .cotizacion-tabla tbody tr:not(.cotizacion-vacia) td:nth-child(5) {
+    grid-area: total;
+    align-self: center;
+    justify-self: end;
+    text-align: right !important;
+    font-size: 1.08rem;
+    white-space: nowrap;
   }
 
-  .cotizacion-tabla th:nth-child(2),
-  .cotizacion-tabla td:nth-child(2) {
-    min-width: 200px;
+  .cotizacion-tabla tbody tr.cotizacion-vacia {
+    display: block;
+    border-radius: 14px;
+    border: 1px solid var(--border-light);
+    overflow: hidden;
+  }
+
+  .cotizacion-tabla tbody tr.cotizacion-vacia td {
+    display: block;
+    width: 100%;
+    padding: 2rem 1rem !important;
+  }
+
+  .cotizacion-tabla tfoot {
+    display: block !important;
+    margin-top: 12px;
+    border-radius: 14px;
+    border: 1px solid var(--border-light);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .cotizacion-tabla tfoot[style*="display: none"] {
+    display: none !important;
+  }
+
+  .cotizacion-tabla tfoot tr {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+  }
+
+  .cotizacion-tabla tfoot tr[style*="display: none"] {
+    display: none !important;
+  }
+
+  .cotizacion-tabla tfoot td {
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: left !important;
+  }
+
+  .cotizacion-tabla tfoot td:nth-child(2) {
+    text-align: right !important;
+    white-space: nowrap;
+  }
+
+  .cotizacion-tabla tfoot td:nth-child(3) {
+    display: none !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .pdf-button-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .pdf-button-container button {
+    padding: 0.66rem 0.65rem !important;
+    font-size: 0.83rem !important;
+    gap: 5px !important;
+    margin-top: 0 !important;
+    white-space: nowrap;
+  }
+
+  .pdf-button-container button span {
+    font-size: 1rem !important;
+    line-height: 1;
+  }
+
+  .button-group #btnCalcular {
+    padding: 0.74rem 1rem !important;
+    font-size: 0.94rem !important;
+  }
+
+  .button-group #btnCalcular span {
+    font-size: 1.1rem !important;
+  }
+
+  .acciones-cotizacion {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px !important;
+  }
+
+  .acciones-cotizacion[style*="display: none"] {
+    display: none !important;
+  }
+
+  .acciones-cotizacion button {
+    padding: 0.58rem 0.55rem !important;
+    font-size: 0.74rem !important;
+    gap: 4px !important;
+    margin-top: 0 !important;
+    white-space: nowrap;
+  }
+
+  .acciones-cotizacion button span {
+    font-size: 0.95rem !important;
+    line-height: 1;
+  }
+
+  .acciones-cotizacion #btnWhatsapp {
+    grid-column: 1 / -1;
   }
 }
 

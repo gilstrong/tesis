@@ -21,6 +21,32 @@
   <link rel="stylesheet" href="tailwind.css" />
   <link rel="preload" as="image" href="/logo.webp" fetchpriority="high" />
   <link rel="expect" href="#main-nav" blocking="render" />
+  <script>
+    (function () {
+      if (window.__sgViewTransitionGuard) return;
+      window.__sgViewTransitionGuard = true;
+      var attachTransitionCatch = function (event) {
+        var vt = event && event.viewTransition;
+        if (!vt) return;
+        if (vt.ready && vt.ready.catch) vt.ready.catch(function () {});
+        if (vt.finished && vt.finished.catch) vt.finished.catch(function () {});
+        if (vt.updateCallbackDone && vt.updateCallbackDone.catch) vt.updateCallbackDone.catch(function () {});
+      };
+      if ('onpagereveal' in window) window.addEventListener('pagereveal', attachTransitionCatch);
+      if ('onpageswap' in window) window.addEventListener('pageswap', attachTransitionCatch);
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event && event.reason;
+        var msg = typeof reason?.message === 'string' ? reason.message : '';
+        if (
+          msg.includes('ViewTransition') ||
+          msg.includes('Transition was aborted') ||
+          msg.includes('Transition was skipped')
+        ) {
+          event.preventDefault();
+        }
+      });
+    })();
+  </script>
   <script defer src="/icons.js"></script>
 
 </head>

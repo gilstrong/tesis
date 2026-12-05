@@ -253,35 +253,26 @@ class ServiGacoNav extends HTMLElement {
 
 customElements.define('servigaco-nav', ServiGacoNav);
 
-// Manejo seguro de promesas de View Transitions para evitar "AbortError: Transition was skipped" e "InvalidStateError"
-window.addEventListener('unhandledrejection', (event) => {
-  const msg = typeof event.reason?.message === 'string' ? event.reason.message : '';
-  const name = event.reason?.name;
-  if (
-    name === 'AbortError' ||
-    name === 'InvalidStateError' ||
-    msg.includes('Transition was skipped') ||
-    msg.includes('Transition was aborted') ||
-    msg.includes('ViewTransition')
-  ) {
-    event.preventDefault();
-  }
-});
-if ('onpagereveal' in window) {
-  window.addEventListener('pagereveal', (event) => {
-    if (event.viewTransition) {
-      event.viewTransition.ready?.catch(() => {});
-      event.viewTransition.finished?.catch(() => {});
-      event.viewTransition.updateCallbackDone?.catch(() => {});
-    }
-  });
-}
-if ('onpageswap' in window) {
-  window.addEventListener('pageswap', (event) => {
-    if (event.viewTransition) {
-      event.viewTransition.ready?.catch(() => {});
-      event.viewTransition.finished?.catch(() => {});
-      event.viewTransition.updateCallbackDone?.catch(() => {});
+// Manejo seguro de promesas de View Transitions (respaldo si no se registró ya en <head>)
+if (!window.__sgViewTransitionGuard) {
+  window.__sgViewTransitionGuard = true;
+  const attachTransitionCatch = (event) => {
+    const vt = event?.viewTransition;
+    if (!vt) return;
+    vt.ready?.catch(() => {});
+    vt.finished?.catch(() => {});
+    vt.updateCallbackDone?.catch(() => {});
+  };
+  if ('onpagereveal' in window) window.addEventListener('pagereveal', attachTransitionCatch);
+  if ('onpageswap' in window) window.addEventListener('pageswap', attachTransitionCatch);
+  window.addEventListener('unhandledrejection', (event) => {
+    const msg = typeof event.reason?.message === 'string' ? event.reason.message : '';
+    if (
+      msg.includes('ViewTransition') ||
+      msg.includes('Transition was aborted') ||
+      msg.includes('Transition was skipped')
+    ) {
+      event.preventDefault();
     }
   });
 }
