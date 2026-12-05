@@ -1753,7 +1753,9 @@ body {
 
 servigaco-nav {
   display: block;
-  width: 100%;
+  width: calc(100% + var(--spacing-xl) + var(--spacing-xl));
+  margin-inline: calc(0px - var(--spacing-xl));
+  max-width: none !important;
   min-height: 144px;
 }
 
@@ -2141,12 +2143,14 @@ servigaco-nav {
 .sg-tabbar-nav .sg-nav-stage {
   position: relative;
   grid-area: links;
-  justify-self: center;
-  width: min(640px, 100%);
+  justify-self: stretch;
+  width: calc(100% + 40px);
+  max-width: none !important;
+  margin-inline: -20px;
   height: 132px;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 0 0 1.25rem 1.25rem;
+  border-radius: 0;
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.45);
   /* Sólido en toda el área de la esfera y el riel (0-75%) para que la curva inferior sea perfecta, y difuminado hacia transparente en el tope (75-100%) */
@@ -2460,7 +2464,8 @@ servigaco-nav {
   }
 
   .sg-tabbar-nav .sg-nav-stage {
-    width: min(640px, 100%);
+    width: calc(100% + 28px);
+    margin-inline: -14px;
     height: 116px;
   }
 }
@@ -2484,6 +2489,8 @@ servigaco-nav {
   }
 
   .sg-tabbar-nav .sg-nav-stage {
+    width: calc(100% + 20px);
+    margin-inline: -10px;
     height: 110px;
   }
 
@@ -2587,6 +2594,13 @@ servigaco-nav {
 
   .sg-tabbar-nav .sg-tabbar-link:focus-visible {
     outline-color: Highlight;
+  }
+}
+
+@media (max-width: 768px) {
+  servigaco-nav {
+    width: calc(100% + var(--spacing-md) + var(--spacing-md));
+    margin-inline: calc(0px - var(--spacing-md));
   }
 }
 
