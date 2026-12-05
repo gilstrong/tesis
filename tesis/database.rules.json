@@ -45,10 +45,6 @@
       ".read": true,
       ".write": false
     },
-    "combos": {
-      ".read": true,
-      ".write": "auth != null"
-    },
     "analisis_pdf": {
       ".read": true,
       ".write": true,
