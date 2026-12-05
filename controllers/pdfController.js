@@ -621,7 +621,7 @@ const generarPDF = async (req, res) => {
                         <h1>ServiGaco</h1>
                         <p><strong>CENTRO DE COPIADO S &amp; C, SRL</strong></p>
                         <p>RNC: 131-27958-9 &bull; Tel: (809) 682-1075</p>
-                        <p>Av. Independencia esq. Héroes de Luperón, Santo Domingo</p>
+                        <p>Av. Correa y Cidron, Zona Universitaria, Santo Domingo</p>
                     </div>
                 </div>
                 <div class="invoice-info">
