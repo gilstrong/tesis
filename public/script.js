@@ -209,6 +209,8 @@ let datosParaGuardar = null; // Variable temporal para guardar en Sheets
 let todasLasCotizaciones = []; // Para el modal de Firebase
 let isProcessingAction = false; // Flag para evitar doble click en acciones
 let idCotizacionAEliminar = null; // Variable temporal para eliminación
+let ultimoTipoPapel = null;
+let estadoPaginasSatinado = null;
 
 // Inicializar Firebase
 let db = null;
@@ -852,6 +854,7 @@ function actualizarTablaPreciosTesis() {
  * Actualiza la visibilidad de secciones según selecciones
  */
 function actualizarVista() {
+  const tipoPapelAnterior = ultimoTipoPapel;
   const tamano = elementos.tamano.value;
 
   // Primero forzamos el modo según tamaño
@@ -862,7 +865,34 @@ function actualizarVista() {
   }
 
   // 🔥 AHORA sí leemos los valores reales
-  const esSatinado = elementos.papel.value === 'satinado';
+  const tipoPapelActual = elementos.papel.value;
+  const esSatinado = tipoPapelActual === 'satinado';
+  const paginasInput = document.getElementById('paginas');
+  const paginasBN = obtenerValorNumerico('bn');
+  const paginasColor = obtenerValorNumerico('color');
+
+  if (esSatinado && tipoPapelAnterior !== 'satinado') {
+    const mismaDistribucion = estadoPaginasSatinado
+      && estadoPaginasSatinado.bn === paginasBN
+      && estadoPaginasSatinado.color === paginasColor;
+    const totalPaginas = mismaDistribucion
+      ? Number.parseInt(estadoPaginasSatinado.paginas, 10) || 0
+      : paginasBN + paginasColor;
+    if (paginasInput) paginasInput.value = totalPaginas > 0 ? totalPaginas : '';
+    estadoPaginasSatinado = {
+      paginas: paginasInput?.value || '',
+      bn: paginasBN,
+      color: paginasColor
+    };
+  } else if (tipoPapelAnterior === 'satinado' && !esSatinado) {
+    estadoPaginasSatinado = {
+      paginas: paginasInput?.value || '',
+      bn: paginasBN,
+      color: paginasColor
+    };
+  }
+  ultimoTipoPapel = tipoPapelActual;
+
   const esTapaDura = elementos.tipoEmpastado.value === 'tapa_dura';
   const esEspiral = elementos.tipoEmpastado.value === 'espiral';
 
@@ -1921,6 +1951,14 @@ function inicializar() {
   
   // Cargar datos guardados (si existen)
   cargarTesisLocalStorage();
+  ultimoTipoPapel = elementos.papel.value;
+  if (ultimoTipoPapel === 'satinado') {
+    estadoPaginasSatinado = {
+      paginas: document.getElementById('paginas')?.value || '',
+      bn: obtenerValorNumerico('bn'),
+      color: obtenerValorNumerico('color')
+    };
+  }
   inicializarSelectoresTesis();
   
   // Configurar eventos principales

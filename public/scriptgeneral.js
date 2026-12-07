@@ -4522,7 +4522,6 @@ document.addEventListener('DOMContentLoaded', () => {
   inicializarEventListeners();
   inicializarSeguridad(); // ← Iniciar listener de Auth
   inicializarPrecioTiempoReal(); // ← Agregado
-  inicializarCombos(); // ← NUEVO: Cargar combos al inicio
   inicializarPreciosBooklet();      // ← BOOKLET: Cargar precios desde Firebase
   inicializarEventListenersBooklet(); // ← BOOKLET: Registrar event listeners
   const btnImprimir = document.getElementById('btnImprimirCotizacion');
@@ -4637,114 +4636,6 @@ async function procesarLogin(e) {
   } catch (error) {
     console.error(error);
     mostrarNotificacion('❌ Error: Credenciales incorrectas', 'error');
-  }
-}
-
-// ============================================
-// ⚡ GESTIÓN DE COMBOS (FIREBASE)
-// ============================================
-
-function inicializarCombos() {
-  const lista = document.getElementById('listaCombos');
-  if (!lista) return;
-
-  if (!db) {
-    lista.innerHTML = '<p class="text-gray-600 dark:text-gray-300 text-sm col-span-full italic p-2">Base de datos offline. Combos no disponibles.</p>';
-    return;
-  }
-
-  // Escuchar cambios en tiempo real en la colección 'combos'
-  db.ref('combos').on('value', (snapshot) => {
-    const data = snapshot.val();
-    lista.innerHTML = '';
-
-    if (!data) {
-      lista.innerHTML = '<p class="text-gray-600 dark:text-gray-300 text-sm col-span-full italic p-2">No hay combos guardados. Crea uno abajo.</p>';
-      return;
-    }
-
-    // Renderizar botones
-    Object.keys(data).forEach(key => {
-      const combo = data[key];
-      const precio = parseFloat(combo.precio || 0).toFixed(2);
-      
-      const btn = document.createElement('div');
-      btn.className = 'relative group';
-      btn.innerHTML = `
-        <button onclick="usarCombo('${key}')" class="w-full text-left p-3 rounded-xl bg-white border border-gray-200 hover:border-purple-500 hover:ring-1 hover:ring-purple-500 hover:shadow-md transition-all group-hover:-translate-y-0.5 flex justify-between items-center gap-2">
-          <span class="font-bold text-gray-700 text-sm leading-tight">${combo.nombre}</span>
-          <span class="text-purple-700 font-black text-md bg-purple-50 px-2 py-1 rounded whitespace-nowrap">RD$${precio}</span>
-        </button>
-        <button onclick="eliminarCombo('${key}')" aria-label="Eliminar combo" class="absolute -top-2 -right-2 bg-red-100 text-red-500 rounded-lg w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-red-600 hover:text-white transition-all shadow-sm text-xs font-bold z-10" title="Eliminar Combo">${window.servigacoIcon('x')}</button>
-      `;
-      lista.appendChild(btn);
-    });
-  });
-}
-
-async function guardarNuevoCombo() {
-  // Usamos tu sistema de seguridad existente
-  if (!verificarPermisoAdmin()) return;
-
-  const nombreInput = document.getElementById('inputNombreCombo');
-  const precioInput = document.getElementById('inputPrecioCombo');
-  
-  const nombre = nombreInput.value.trim();
-  const precio = parseFloat(precioInput.value);
-
-  if (!nombre || isNaN(precio)) {
-    mostrarNotificacion('Ingresa una descripción y un precio válido', 'warning');
-    return;
-  }
-
-  try {
-    await db.ref('combos').push({
-      nombre: nombre,
-      precio: precio,
-      creado: firebase.database.ServerValue.TIMESTAMP
-    });
-    
-    // Limpiar campos
-    nombreInput.value = '';
-    precioInput.value = '';
-    mostrarNotificacion('✅ Combo guardado exitosamente', 'success');
-  } catch (error) {
-    console.error(error);
-    mostrarNotificacion('Error al guardar: ' + error.message, 'error');
-  }
-}
-
-async function usarCombo(id) {
-  try {
-    const snapshot = await db.ref(`combos/${id}`).once('value');
-    const combo = snapshot.val();
-    
-    if (combo) {
-      agregarACotizacion({
-        nombre: 'Combo / Paquete',
-        descripcion: combo.nombre,
-        cantidad: 1,
-        precioUnitario: parseFloat(combo.precio),
-        precio: parseFloat(combo.precio)
-      });
-      mostrarNotificacion('Combo agregado a la cotización', 'success');
-    }
-  } catch (error) {
-    console.error(error);
-    mostrarNotificacion('Error al cargar el combo', 'error');
-  }
-}
-
-async function eliminarCombo(id) {
-  if (!verificarPermisoAdmin()) return;
-  
-  if (confirm('¿Estás seguro de que deseas eliminar este combo permanentemente?')) {
-    try {
-      await db.ref(`combos/${id}`).remove();
-      mostrarNotificacion('Combo eliminado', 'success');
-    } catch (error) {
-      mostrarNotificacion('Error al eliminar', 'error');
-    }
   }
 }
 
