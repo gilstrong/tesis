@@ -850,6 +850,20 @@ function actualizarTablaPreciosTesis() {
 // 🎨 FUNCIONES DE VISTA
 // ============================================
 
+function actualizarTotalPaginasDesdeDistribucion() {
+  const paginasBN = obtenerValorNumerico('bn');
+  const paginasColor = obtenerValorNumerico('color');
+  const paginasInput = document.getElementById('paginas');
+  const totalPaginas = paginasBN + paginasColor;
+
+  if (paginasInput) paginasInput.value = totalPaginas > 0 ? String(totalPaginas) : '';
+  estadoPaginasSatinado = {
+    paginas: paginasInput?.value || '',
+    bn: paginasBN,
+    color: paginasColor
+  };
+}
+
 /**
  * Actualiza la visibilidad de secciones según selecciones
  */
