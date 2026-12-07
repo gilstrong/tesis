@@ -4944,3 +4944,96 @@ html.dark .sg-live-num.sg-bump {
   }
   .lomo-result-cm { font-size: 1.8rem; }
 }
+
+/* Preserve readable surfaces and input values throughout dark mode. */
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark input.sg-quantity-input {
+  color: var(--text-primary);
+}
+
+html.dark input.sg-quantity-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+html.dark body:not(.tesis-page) .form-card > div.bg-white {
+  background-color: var(--bg-secondary) !important;
+  border-color: var(--border-light) !important;
+  color: var(--text-primary);
+}
+
+html.dark body:not(.tesis-page) .form-card > div.bg-white :is(.text-gray-900, .text-gray-800, .text-gray-700) {
+  color: var(--text-primary) !important;
+}
+
+html.dark body:not(.tesis-page) .form-card > div.bg-white :is(.text-gray-600, .text-gray-500, .text-gray-400) {
+  color: var(--text-muted) !important;
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio :is(.bg-gray-50, .bg-gray-100) {
+  background-color: var(--bg-tertiary) !important;
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio :is(.border-gray-100, .border-gray-200, .border-purple-100) {
+  border-color: var(--border-medium) !important;
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio .bg-blue-100 {
+  background-color: rgba(30, 58, 138, 0.4) !important;
+  color: #93c5fd !important;
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio select:not(.sg-native-select),
+html.dark body:not(.tesis-page) .agregar-servicio input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not(.sg-quantity-input):not(.sg-search-input),
+html.dark body:not(.tesis-page) .agregar-servicio textarea {
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-medium) !important;
+  color: var(--text-primary) !important;
+  caret-color: var(--text-primary);
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio select option {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"])::placeholder,
+html.dark body:not(.tesis-page) .agregar-servicio textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio .precio-calculado {
+  background: linear-gradient(135deg, #172554 0%, #1e293b 100%) !important;
+  border-color: #334155 !important;
+  color: var(--text-primary);
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio .precio-calculado .bg-white {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio .precio-calculado .text-blue-600 {
+  color: #93c5fd !important;
+}
+
+html.dark body:not(.tesis-page) .agregar-servicio .precio-calculado .text-indigo-700 {
+  color: #c4b5fd !important;
+}
+
+html.dark .cotizacion-count {
+  background-color: #be123c;
+}
+
+html.dark body:not(.tesis-page) .cotizacion-vacia .text-gray-500,
+html.dark body:not(.tesis-page) .cotizacion-vacia .text-gray-400 {
+  color: var(--text-muted) !important;
+}
+
+html.dark body:not(.tesis-page) .cotizacion-vacia .text-lg {
+  color: var(--text-primary) !important;
+}
