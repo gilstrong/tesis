@@ -228,7 +228,7 @@
     if (!CALCULATORS[context.surface]) return null;
 
     const serviceId = typeof context.service === 'string' ? context.service : '';
-    if (serviceId.length > 40 || (serviceId && !/^[a-z][a-z0-9_]*$/i.test(serviceId))) return null;
+    if (serviceId.length > 40 || (serviceId && !/^[a-z][a-z0-9_-]*$/i.test(serviceId))) return null;
     const service = getService(context.surface, serviceId);
     const values = {};
     if (service && context.values && typeof context.values === 'object' && !Array.isArray(context.values)) {

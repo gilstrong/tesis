@@ -745,8 +745,19 @@ class ServigacoAIChat extends HTMLElement {
             // Si estamos en Live Server (puerto 5500), apuntamos al backend (puerto 3000)
             // De lo contrario, usamos ruta relativa.
             const apiUrl = window.location.port === '5500' ? 'http://localhost:3000/chat-ia' : '/chat-ia';
-            const calculatorContext = window.ServigacoAssistantConfig?.getCurrentContext(document);
-            if (!calculatorContext) throw new Error('No pude leer el estado de la calculadora activa.');
+            const assistantConfig = window.ServigacoAssistantConfig;
+            const isThesisPage = document.body.classList.contains('tesis-page');
+            const fallbackContext = {
+                surface: isThesisPage ? 'tesis' : 'general',
+                service: isThesisPage ? 'tesis' : (document.getElementById('tipoServicio')?.value || ''),
+                values: {}
+            };
+            const calculatorContext = typeof assistantConfig?.getCurrentContext === 'function'
+                ? assistantConfig.getCurrentContext(document)
+                : fallbackContext;
+            if (calculatorContext === fallbackContext) {
+                console.warn('[Asistente] assistant-config.js no está disponible; enviaré solo la calculadora activa.');
+            }
 
             const res = await fetch(apiUrl, {
                 method: 'POST',
