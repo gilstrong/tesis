@@ -328,6 +328,7 @@ class ServigacoAIChat extends HTMLElement {
             .assistant-action-card button { min-height: 38px; margin: 0; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
             .assistant-action-apply { width: 100%; border: 0; color: white; background: var(--primary-blue); }
             .assistant-action-cancel { width: 100%; margin-top: 6px !important; color: var(--text-secondary); background: transparent; border: 1px solid var(--border-light); }
+            .chat-retry-button { margin: 8px 0 0; padding: 5px 10px; min-height: 32px; border: 1px solid var(--border-medium); border-radius: 8px; color: var(--primary-blue); background: var(--bg-secondary); font-size: 12px; font-weight: 700; cursor: pointer; }
             .typing-indicator { display: flex; gap: 7px; align-items: center; padding: 4px 2px; }
             .typing-label { color: var(--text-secondary); font-size: 12.5px; font-weight: 600; }
             .typing-dots { display: inline-flex; gap: 4px; align-items: center; }
@@ -767,7 +768,12 @@ class ServigacoAIChat extends HTMLElement {
 
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || 'Error en el servidor');
+                const message = typeof errorData.error === 'string'
+                    ? errorData.error
+                    : errorData.error?.message;
+                const requestError = new Error(message || 'No pude completar la respuesta.');
+                requestError.retryable = errorData.retryable === true || res.status === 503 || res.status === 429;
+                throw requestError;
             }
 
             const data = await res.json();
@@ -789,7 +795,26 @@ class ServigacoAIChat extends HTMLElement {
             if (loadingMsg) {
                 loadingMsg.remove();
             }
-            this.addMsg('<i class="ti ti-alert-triangle" aria-hidden="true"></i> Error: No puedo conectar con el servidor. Asegúrate de ejecutar "node server.js".', 'bot');
+            const retryable = e.retryable === true || e.name === 'TypeError';
+            const errorMessage = e.name === 'TypeError'
+                ? 'No pude conectar con el servidor. Revisa la conexión e inténtalo otra vez.'
+                : e.message || 'No pude completar la respuesta.';
+            const errorBubble = this.addMsg('', 'bot');
+            errorBubble.setAttribute('role', 'alert');
+            const message = document.createElement('span');
+            message.textContent = errorMessage;
+            errorBubble.appendChild(message);
+            if (retryable) {
+                const retryButton = document.createElement('button');
+                retryButton.type = 'button';
+                retryButton.className = 'chat-retry-button';
+                retryButton.textContent = 'Reintentar';
+                retryButton.onclick = () => {
+                    errorBubble.remove();
+                    this.sendMessage(text, true);
+                };
+                errorBubble.appendChild(retryButton);
+            }
         }
         sendBtn.disabled = false;
     }
