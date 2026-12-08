@@ -21,7 +21,8 @@ app.set('trust proxy', 1);
 const port = process.env.PORT || 3000;
 
 const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY
+    apiKey: process.env.GEMINI_API_KEY,
+    maxRetries: 4
 });
 
 // ------------------------
@@ -334,11 +335,12 @@ ${mensaje}
 
     } catch (error) {
         console.error('[Chat IA] Error en consulta:', error);
-
-        res.status(500).json({
-            error: error.message || 'Error IA',
-            details: error.toString()
-        });
+        const upstreamStatus = Number(error && (error.status || error.code));
+        const retryable = [408, 429, 500, 502, 503, 504].includes(upstreamStatus);
+        const message = retryable
+            ? 'Gemini está temporalmente ocupado. Puedes reintentar en unos segundos.'
+            : 'No pude completar la respuesta. Inténtalo otra vez.';
+        res.status(retryable ? 503 : 500).json({ error: message, retryable });
 
     }
 });
