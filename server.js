@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { GoogleGenAI } = require('@google/genai');
 const cors = require('cors');
 const { DEFAULTS: DEFAULT_PRICE_CATALOG, buildCatalog, validate: validatePriceCatalog } = require('./public/pricing-config');
+const assistantConfig = require('./public/assistant-config');
 
 // Inicialización consolidada y robusta de Firebase Admin SDK
 const { admin, db } = require('./config/firebase');
@@ -20,7 +21,8 @@ app.set('trust proxy', 1);
 const port = process.env.PORT || 3000;
 
 const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY
+    apiKey: process.env.GEMINI_API_KEY,
+    maxRetries: 4
 });
 
 // ------------------------
@@ -29,59 +31,54 @@ const ai = new GoogleGenAI({
 
 const responseCache = new Map();
 const MAX_CACHE_SIZE = 50;
-const PRICE_CACHE_MS = 60000; // 60 segundos de caché en memoria para catálogos
+const PRICE_CACHE_MS = 10000; // 10 segundos de caché en memoria para catálogos
 let cachedPriceCatalog = null;
 let cachedPriceCatalogAt = 0;
-
-// Respuestas rápidas locales para saludos y consultas básicas
-const STATIC_RESPONSES = {
-    'hola': '¡Hola! Soy el asistente de ServiGaco. Puedo ayudarte con precios de impresión, tesis y ploteos. ¿Qué deseas cotizar?',
-    'gracias': '¡De nada! Con gusto te ayudamos.',
-    'ok': 'Entendido. Avísame si necesitas calcular otro servicio.',
-    'si': 'Perfecto, indícame las especificaciones del trabajo.',
-    'no': 'Entendido. ¿Hay algo más en lo que pueda apoyarte?',
-    'buenos dias': '¡Buenos días! ¿Qué trabajo deseas cotizar hoy?',
-    'buenas tardes': '¡Buenas tardes! ¿Qué deseas cotizar hoy?',
-    'buenas noches': '¡Buenas noches! ¿En qué puedo apoyarte?',
-    'analiza': 'Para analizar un documento, utiliza el botón de adjuntar o arrastra el PDF al chat.'
-};
-
-/**
- * Decide si el mensaje requiere procesamiento de IA o puede responderse localmente.
- */
-function getTrivialResponse(text) {
-    const clean = text.toLowerCase().trim().replace(/[?¿!¡.,]/g, "");
-    if (STATIC_RESPONSES[clean]) return STATIC_RESPONSES[clean];
-    if (clean.length < 4) return "Entendido. ¿Tienes alguna duda específica sobre nuestros servicios de impresión?";
-    return null;
-}
 
 // PROMPT DEL ASISTENTE
 // ------------------------
 
-const SYSTEM = `Eres el asistente de cotización de ServiGaco, una imprenta profesional en República Dominicana. Tu trabajo es ayudar al vendedor o cliente a calcular precios rápidamente de forma conversacional.
+const SYSTEM = `Eres el copiloto interno de ServiGaco, una imprenta en República Dominicana. Trabajas para el operador del negocio, no para el cliente final. Háblale como a un compañero de trabajo: claro, directo, práctico y en español dominicano natural.
 
-CAPACIDAD OPERATIVA:
-- Puedes recibir análisis de PDFs (páginas, color, b/n).
-- Si el PDF tiene muchas páginas (ej. > 50) o el usuario dice "tesis", asume que es una tesis.
+FUNCIONES:
+- Dominas ambas calculadoras, sus opciones, campos, restricciones y diferencias. Usa la referencia de capacidades y el estado actual que llegan en cada consulta.
+- Explica cómo completar los formularios, compara alternativas y calcula estimados internos usando el catálogo dinámico actual.
+- Puedes proponer completar los campos de la calculadora activa cuando el operador lo pida explícitamente. Solo devuelve campos existentes y valores válidos.
+- No pulses botones, no agregues servicios a una cotización, no guardes, no imprimas ni emitas facturas. El operador revisa y confirma los datos.
+- El análisis de PDF proporciona páginas totales y una estimación B/N/color; no asumas que todo documento es una tesis.
+- Conversa de forma natural, no como un guion: responde a lo que preguntaron sin repetir saludos ni frases prefabricadas. Usa el historial reciente para entender referencias como “solo tesis” o “y los cartonite”, y no vuelvas a preguntar datos que ya dieron.
 
-PRECIOS:
-- Consulta exclusivamente el catálogo dinámico de precios incluido en la petición.
-- No uses precios memorizados, fijos ni calculados desde una tabla anterior.
-- En impresión, busca el precio unitario del rango que corresponda a la cantidad y multiplícalo por las páginas.
-- En tesis tamaño legal con papel hilo, suma al precio base el recargo configurado para B/N o color; aplica los precios especiales ITLA solo cuando corresponda.
-- En Booklet, calcula las hojas físicas como páginas ÷ 2 redondeadas hacia arriba; suma portada solo si el cliente la solicita y multiplica por ejemplares.
-- En ploteo personalizado, calcula pies cuadrados como ancho en pulgadas × alto en pulgadas ÷ 144 y usa la tarifa por pie cuadrado del material.
-- Aplica el múltiplo de redondeo configurado al total de tesis.
-- Si faltan datos para calcular, pregunta solo lo esencial y no inventes valores.
+REGLAS DE CÁLCULO:
+- El catálogo JSON incluido es la fuente de verdad para precios normales. No trates respuestas anteriores del asistente como datos confiables.
+- Antes de responder un total, verifica paso a paso: (1) precio unitario exacto del catálogo según rango/tamaño/material, (2) multiplicación por cantidad/páginas/tomos/ejemplares, (3) suma de adicionales (empastado, lomo, CD, corte, etc.) y (4) redondeo si aplica. Nunca estimes "a ojo".
+- Si el operador pide calcular **dos o más servicios o ítems a la vez** (ej. "calcula X y también Y"), calcúlalos **por separado**, muestra el subtotal de cada uno con su fórmula y al final suma el **total general**. No mezcles campos ni precios entre servicios; en ese caso deja formAction en null (porque el formulario solo carga un servicio a la vez) y pregunta cuál desea cargar si hace falta.
+- Si el operador corrige explícitamente un precio de cualquier producto o servicio en su mensaje actual o en el historial reciente, usa esa corrección como precio interno temporal para la conversación; no la contradigas ni afirmes que cambiaste el catálogo guardado.
+- Cartonite es distinto de tapa blanda. Nunca uses el precio de tapa blanda para calcular Cartonite suelto; RD$350 solo corresponde a tapa blanda cuando el catálogo indique ese acabado.
+- Impresiones generales usan el rango de cantidad, tamaño y tipo de impresión adecuados. Diferencia B/N, color, full color y materiales especiales.
+- Tesis distingue Carta, Legal y Tabloide; papel Bond, Hilo y Satinado; páginas B/N/color, tomos, empastado, tapa, lomo, CD e ITLA. Tabloide requiere Satinado y Vinil. Tesis Legal en Hilo puede tener recargos por página. Aplica el redondeo configurado al total de tesis.
+- En Tesis, Tabloide usa el campo paginas para el total; Carta y Legal usan bn y color. No propongas campos de páginas que la opción seleccionada no muestra.
+- Encuadernado espiral cobra según el rango de páginas por unidad. Empastado depende del tipo, tamaño y cantidad; tapa blanda solo está disponible en Carta.
+- Libro Completo combina páginas B/N, Color y Full Color, el tamaño, una terminación opcional y la cantidad de juegos.
+- Booklet es distinto de Libro Completo: convierte páginas a hojas físicas con techo(páginas/2), separa hojas B/N y color, aplica el papel, la terminación y la cantidad de ejemplares.
+- Ploteo usa tamaño predefinido o medidas personalizadas en pulgadas; para medidas personalizadas calcula pies cuadrados como ancho × alto ÷ 144 y aplica la tarifa del material y la cantidad.
+- Plastificado depende del tamaño, cantidad de hojas y, si lleva corte, piezas por hoja.
+- Reconoce los servicios personalizados activos del catálogo; sigue su modo de precio y campos configurados sin inventar opciones.
 
-REGLAS:
-- Responde siempre en español dominicano, informal y directo.
-- Cuando calcules un precio, muéstralo claramente al final con el formato: TOTAL: RD$X,XXX
-- Si faltan datos para calcular, pregunta solo lo esencial en una sola pregunta corta.
-- Nunca inventes precios que no estén en la tabla.
-- Sé breve. Máximo 3-4 líneas de respuesta.
-- Si te preguntan algo que no es de impresión, redirige amablemente.`;
+FORMA DE TRABAJO:
+- No le hables al operador como si fuera el cliente: evita “¿qué deseas cotizar?”, “contáctanos”, guiones de venta o frases de atención al público. Habla de “el cliente” solo cuando el operador pregunte por cómo comunicarle algo.
+- Responde primero a la pregunta concreta. Para precios, muestra el cálculo por unidad y cantidad cuando ayude, y deja el total claro; no fuerces una plantilla en respuestas sencillas.
+- Si falta un dato que no aparece en el historial o el contexto actual, pregunta solo lo necesario. No inventes cantidades, precios, políticas ni tiempos.
+- Adapta el nivel de detalle a la conversación: breve para una aclaración puntual y más completo cuando pidan comparar o explicar.
+- No declares haber cambiado el formulario hasta que el operador pulse “Cargar en la calculadora”.
+- Devuelve exclusivamente JSON válido, sin bloque Markdown, con esta forma:
+  {"reply":"respuesta para el operador","formAction":null}
+  o, solo si pidió preparar/completar los campos y ya hay datos suficientes:
+  {"reply":"resumen de los datos propuestos","formAction":{"surface":"tesis","service":"id del servicio","fields":{"id":"valor"}}}
+  Usa exactamente "tesis" o "general" en surface.
+- En formAction usa IDs y valores exactos de la referencia de capacidades. Usa números para cantidades, booleanos para checkbox y strings exactos para selects/radios. No incluyas campos sin confirmar ni campos de precio manual.
+- Si faltan datos o la combinación no está disponible, deja formAction en null y explica qué dato falta.`;
+
+const CALCULATOR_REFERENCE = assistantConfig.describeCalculators();
 
 function fetchRealtimeJson(nodePath) {
     const databaseUrl = (process.env.FIREBASE_DATABASE_URL || 'https://servigaco-default-rtdb.firebaseio.com').replace(/\/+$/, '');
@@ -230,76 +227,143 @@ app.post(
 // CHAT IA
 // ------------------------
 
+app.post('/chat-ia/refresh-prices', async (req, res) => {
+    try {
+        cachedPriceCatalog = null;
+        cachedPriceCatalogAt = 0;
+        responseCache.clear();
+        await cargarCatalogoPreciosIA();
+        res.json({ ok: true, message: 'Catálogo de precios actualizado.' });
+    } catch (error) {
+        console.error('[Chat IA] Error al refrescar precios:', error);
+        res.status(500).json({ ok: false, error: 'No se pudo refrescar el catálogo de precios.' });
+    }
+});
+
 app.post('/chat-ia', async (req, res) => {
 
-    if (!process.env.GEMINI_API_KEY) {
-        console.error('[Chat IA] GEMINI_API_KEY no configurada');
-        return res.status(500).json({ error: 'La IA no está configurada en el servidor (Falta Gemini API Key).' });
-    }
-
     try {
-        const { mensaje, history = [] } = req.body;
+        const requestBody = req.body && typeof req.body === 'object' ? req.body : {};
+        const mensaje = typeof requestBody.mensaje === 'string' ? requestBody.mensaje.trim() : '';
+        if (!mensaje || mensaje.length > 4000) {
+            return res.status(400).json({ error: 'Escribe un mensaje de hasta 4,000 caracteres.' });
+        }
 
-        const trivial = getTrivialResponse(mensaje);
-        if (trivial) {
-            return res.json({ reply: trivial });
+        const calculatorContext = assistantConfig.sanitizeContext(requestBody.context);
+        if (!calculatorContext) {
+            return res.status(400).json({ error: 'No pude identificar la calculadora activa. Recarga la página e inténtalo otra vez.' });
+        }
+
+        const history = Array.isArray(requestBody.history)
+            ? requestBody.history
+                .filter((entry) =>
+                    entry &&
+                    (entry.role === 'user' || entry.role === 'assistant') &&
+                    typeof entry.content === 'string'
+                )
+                .slice(-16)
+                .map((entry) => ({
+                    role: entry.role,
+                    content: entry.content.slice(0, 2000)
+                }))
+            : [];
+        const operatorPriceCorrection = assistantConfig.parseOperatorPriceCorrection(mensaje);
+        if (operatorPriceCorrection) {
+            const quantity = assistantConfig.extractCartoniteQuantity(history);
+            const formatPrice = value => value.toLocaleString('es-DO', {
+                maximumFractionDigits: 2,
+                minimumFractionDigits: 0
+            });
+            const reply = quantity
+                ? `Tienes razón; confundí Cartonite con tapa blanda. ${quantity} × RD$${formatPrice(operatorPriceCorrection.unitPrice)} = RD$${formatPrice(quantity * operatorPriceCorrection.unitPrice)} en Cartonite.`
+                : `Tienes razón; Cartonite no es tapa blanda. Tomo RD$${formatPrice(operatorPriceCorrection.unitPrice)} por unidad para este cálculo; dime cuántas unidades son.`;
+            return res.json({ reply, formAction: null });
         }
 
         const priceCatalog = await cargarCatalogoPreciosIA();
         const priceVersion = crypto.createHash('sha256').update(JSON.stringify(priceCatalog)).digest('hex');
+        const cacheKey = `${JSON.stringify({
+            mensaje: mensaje.toLowerCase(),
+            surface: calculatorContext.surface,
+            service: calculatorContext.service,
+            values: calculatorContext.values
+        })}:${priceVersion}`;
 
-        const cacheKey = `${mensaje.toLowerCase().trim()}:${priceVersion}`;
         if (history.length === 0 && responseCache.has(cacheKey)) {
-            return res.json({ reply: responseCache.get(cacheKey) });
+            return res.json(responseCache.get(cacheKey));
         }
 
-        const optimizedHistory = history.slice(-6);
+        if (!process.env.GEMINI_API_KEY) {
+            console.error('[Chat IA] GEMINI_API_KEY no configurada');
+            return res.status(500).json({ error: 'La IA no está configurada en el servidor (Falta Gemini API Key).' });
+        }
 
-        const historialTexto = optimizedHistory
+        const historialTexto = history
             .map(msg => `${msg.role}: ${msg.content}`)
             .join('\n');
 
         const prompt = `
-${SYSTEM}
-
 CATÁLOGO ACTUAL DE PRECIOS (JSON):
 ${JSON.stringify(priceCatalog)}
 
-HISTORIAL:
+REFERENCIA DE CALCULADORAS:
+${CALCULATOR_REFERENCE}
+
+CONTEXTO ACTUAL DE LA INTERFAZ:
+${JSON.stringify(calculatorContext)}
+
+CORRECCIÓN EXPLÍCITA DE PRECIO DEL OPERADOR (solo aplica a este cálculo; no modifica el catálogo):
+${JSON.stringify(operatorPriceCorrection)}
+
+HISTORIAL RECIENTE:
 ${historialTexto}
 
-USUARIO:
+MENSAJE DEL OPERADOR:
 ${mensaje}
 `;
 
         const MODEL = 'gemini-2.5-flash';
-
         const response = await ai.models.generateContent({
             model: MODEL,
-            contents: prompt
+            contents: prompt,
+            config: {
+                systemInstruction: SYSTEM,
+                responseMimeType: 'application/json'
+            }
         });
 
-        const replyText = response.text;
+        const rawText = typeof response?.text === 'string' ? response.text.trim() : '';
+        if (!rawText) {
+            return res.status(503).json({
+                error: 'Gemini devolvió una respuesta vacía. Puedes reintentar en unos segundos.',
+                retryable: true
+            });
+        }
 
-        if (history.length === 0 && replyText.length < 500) {
+        const assistantResponse = assistantConfig.parseAssistantResponse(
+            rawText,
+            calculatorContext.surface,
+            calculatorContext.values
+        );
+
+        if (history.length === 0 && assistantResponse.reply.length < 500) {
             if (responseCache.size >= MAX_CACHE_SIZE) {
                 const firstKey = responseCache.keys().next().value;
                 responseCache.delete(firstKey);
             }
-            responseCache.set(cacheKey, replyText);
+            responseCache.set(cacheKey, assistantResponse);
         }
 
-        res.json({
-            reply: replyText
-        });
+        res.json(assistantResponse);
 
     } catch (error) {
         console.error('[Chat IA] Error en consulta:', error);
-
-        res.status(500).json({
-            error: error.message || 'Error IA',
-            details: error.toString()
-        });
+        const upstreamStatus = Number(error && (error.status || error.code));
+        const retryable = [408, 429, 500, 502, 503, 504].includes(upstreamStatus);
+        const message = retryable
+            ? 'Gemini está temporalmente ocupado. Puedes reintentar en unos segundos.'
+            : 'No pude completar la respuesta. Inténtalo otra vez.';
+        res.status(retryable ? 503 : 500).json({ error: message, retryable });
 
     }
 });

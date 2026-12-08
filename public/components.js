@@ -300,61 +300,84 @@ class ServigacoAIChat extends HTMLElement {
     render() {
         this.innerHTML = `
         <style>
-            #chat-bubble { position: fixed; bottom: 24px; right: 24px; width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-dark) 100%); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: white; font-size: 26px; transition: all var(--transition-normal); z-index: 9999; box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.5), 0 8px 10px -6px rgba(99, 102, 241, 0.3); }
-            #chat-bubble:hover { transform: scale(1.08) translateY(-2px); box-shadow: 0 15px 30px -5px rgba(99, 102, 241, 0.6), 0 10px 15px -6px rgba(99, 102, 241, 0.4); }
-            #chat-bubble:active { transform: scale(0.95); }
-            #chat-panel { position: fixed; bottom: 96px; right: 24px; width: 360px; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-lg); display: none; flex-direction: column; overflow: hidden; z-index: 9999; box-shadow: var(--shadow-xl); transition: all var(--transition-normal); animation: panelSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+            #chat-bubble { position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-dark) 100%); border: 1px solid rgba(255, 255, 255, 0.24); cursor: pointer; display: flex; align-items: center; justify-content: center; color: white; font-size: 24px; transition: opacity var(--transition-fast), transform var(--transition-normal), box-shadow var(--transition-normal); z-index: 9999; box-shadow: 0 12px 28px -8px rgba(79, 70, 229, 0.62), 0 4px 10px rgba(15, 23, 42, 0.12); }
+            #chat-bubble:hover { transform: translateY(-3px); box-shadow: 0 16px 32px -8px rgba(79, 70, 229, 0.72), 0 6px 14px rgba(15, 23, 42, 0.16); }
+            #chat-bubble:active { transform: scale(0.96); }
+            #chat-bubble.is-open { opacity: 0; pointer-events: none; transform: translateY(8px) scale(0.82); }
+            #chat-panel { position: fixed; bottom: 92px; right: 24px; width: min(380px, calc(100vw - 48px)); height: min(520px, calc(100vh - 116px)); max-height: calc(100vh - 116px); background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 16px; display: none; flex-direction: column; overflow: hidden; z-index: 9999; box-shadow: 0 24px 48px -18px rgba(15, 23, 42, 0.42), 0 8px 20px rgba(15, 23, 42, 0.12); transition: opacity var(--transition-fast), transform var(--transition-normal); animation: panelSlideIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
             @keyframes panelSlideIn { from { transform: translateY(20px) scale(0.95); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
             #chat-panel.drag-over { border: 2px dashed var(--primary-blue); background: rgba(99, 102, 241, 0.03); }
-            #chat-header { background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-dark) 100%); padding: 12px 18px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-            #chat-header span { color: white; font-size: 15px; font-weight: 700; flex: 1; letter-spacing: 0.3px; }
-            #chat-header button { background: rgba(255, 255, 255, 0.12); border: none; color: white; cursor: pointer; font-size: 15px; padding: 7px; line-height: 1; margin: 0; box-shadow: none; border-radius: 10px; transition: all var(--transition-fast); display: flex; align-items: center; justify-content: center; }
+            #chat-header { min-height: 64px; background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-dark) 100%); padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+            #chat-header span { color: white; font-size: 15px; font-weight: 800; flex: 1; letter-spacing: -0.01em; }
+            #chat-header button { width: 36px; height: 36px; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.10); color: white; cursor: pointer; font-size: 15px; padding: 0; line-height: 1; margin: 0; box-shadow: none; border-radius: 10px; transition: background var(--transition-fast), transform var(--transition-fast); display: flex; align-items: center; justify-content: center; }
             #chat-header button:hover { background: rgba(255, 255, 255, 0.22); transform: translateY(-1px); }
-            #chat-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; max-height: 400px; min-height: 250px; background: var(--bg-tertiary); scrollbar-width: thin; }
+            #chat-header button:focus-visible { outline: 3px solid rgba(255, 255, 255, 0.72); outline-offset: 2px; }
+            #chat-messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--bg-tertiary); scrollbar-width: thin; }
             #chat-messages::-webkit-scrollbar { width: 6px; }
             #chat-messages::-webkit-scrollbar-track { background: transparent; }
             #chat-messages::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.3); border-radius: 3px; }
             #chat-messages::-webkit-scrollbar-thumb:hover { background: rgba(156, 163, 175, 0.5); }
-            .msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 13.5px; line-height: 1.5; font-family: 'Montserrat', sans-serif; font-weight: 500; word-break: break-word; }
-            .msg.bot { background: var(--bg-secondary); color: var(--text-primary); align-self: flex-start; border-bottom-left-radius: 4px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-light); }
-            .msg.user { background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-dark) 100%); color: white; align-self: flex-end; border-bottom-right-radius: 4px; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15); }
-            .msg.loading { opacity: 0.7; display: flex; align-items: center; gap: 8px; }
-            .typing-indicator { display: flex; gap: 5px; align-items: center; padding: 4px 2px; }
-            .typing-indicator span { width: 7px; height: 7px; background: var(--text-primary); opacity: 0.4; border-radius: 50%; animation: typingBounce 1.4s infinite ease-in-out both; }
-            .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
-            .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+            .msg { max-width: 88%; padding: 10px 13px; border-radius: 14px; font-size: 13.5px; line-height: 1.48; font-family: 'Montserrat', sans-serif; font-weight: 500; word-break: break-word; }
+            .msg.bot { background: var(--bg-secondary); color: var(--text-primary); align-self: flex-start; border-bottom-left-radius: 5px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-light); }
+            .msg.user { background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-dark) 100%); color: white; align-self: flex-end; border-bottom-right-radius: 5px; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15); }
+            .msg.loading { min-height: 36px; opacity: 0.82; display: flex; align-items: center; gap: 8px; }
+            .assistant-action-card { width: min(94%, 330px); align-self: flex-start; padding: 12px; border: 1px solid var(--border-light); border-radius: 12px; background: var(--bg-secondary); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+            .assistant-action-card strong { display: block; margin-bottom: 4px; font-size: 13px; }
+            .assistant-action-card p { margin: 0 0 10px; color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
+            .assistant-action-card ul { margin: 0 0 12px; padding-left: 18px; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+            .assistant-action-card button { min-height: 38px; margin: 0; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+            .assistant-action-apply { width: 100%; border: 0; color: white; background: var(--primary-blue); }
+            .assistant-action-cancel { width: 100%; margin-top: 6px !important; color: var(--text-secondary); background: transparent; border: 1px solid var(--border-light); }
+            .chat-retry-button { margin: 8px 0 0; padding: 5px 10px; min-height: 32px; border: 1px solid var(--border-medium); border-radius: 8px; color: var(--primary-blue); background: var(--bg-secondary); font-size: 12px; font-weight: 700; cursor: pointer; }
+            .typing-indicator { display: flex; gap: 7px; align-items: center; padding: 4px 2px; }
+            .typing-label { color: var(--text-secondary); font-size: 12.5px; font-weight: 600; }
+            .typing-dots { display: inline-flex; gap: 4px; align-items: center; }
+            .typing-dots i { width: 6px; height: 6px; background: var(--text-primary); opacity: 0.4; border-radius: 50%; animation: typingBounce 1.4s infinite ease-in-out both; }
+            .typing-dots i:nth-child(1) { animation-delay: -0.32s; }
+            .typing-dots i:nth-child(2) { animation-delay: -0.16s; }
             @keyframes typingBounce { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1.1); opacity: 1; } }
-            #chat-input-area { border-top: 1px solid var(--border-light); padding: 12px 16px; display: flex; gap: 10px; align-items: center; background: var(--bg-secondary); }
-            #chat-input { flex: 1; resize: none; border: 1.5px solid var(--border-light); border-radius: var(--radius-md); padding: 10px 14px; font-size: 13.5px; min-height: 42px; max-height: 100px; background: var(--bg-tertiary); color: var(--text-primary); margin: 0; transition: all var(--transition-fast); font-family: inherit; font-weight: 500; }
-            #chat-input:focus { outline: none; border-color: var(--primary-blue); background: var(--bg-secondary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1); }
-            #send-btn { background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-dark) 100%); border: none; color: white; border-radius: var(--radius-md); width: 42px; height: 42px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; margin: 0; transition: all var(--transition-fast); box-shadow: 0 4px 10px rgba(99, 102, 241, 0.2); }
+            @media (prefers-reduced-motion: reduce) { .typing-dots i { animation: none; } }
+            #chat-input-area { border-top: 1px solid var(--border-light); padding: 10px 12px; display: flex; gap: 8px; align-items: flex-end; background: var(--bg-secondary); }
+            #chat-input { flex: 1; resize: none; border: 1px solid var(--border-medium); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; min-height: 42px; max-height: 100px; background: var(--bg-tertiary); color: var(--text-primary); margin: 0; transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast); font-family: inherit; font-weight: 500; }
+            #chat-input::placeholder { color: var(--text-muted); opacity: 1; }
+            #chat-input:focus { outline: none; border-color: var(--primary-blue); background: var(--bg-secondary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12); }
+            #send-btn { background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-dark) 100%); border: none; color: white; border-radius: 12px; width: 42px; height: 42px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; margin: 0; transition: all var(--transition-fast); box-shadow: 0 4px 10px rgba(99, 102, 241, 0.2); }
             #send-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(99, 102, 241, 0.3); }
             #send-btn:disabled { background: var(--border-medium); cursor: not-allowed; transform: none; box-shadow: none; }
             .notif-dot { position: absolute; top: -2px; right: -2px; width: 14px; height: 14px; background: var(--accent-orange); border-radius: 50%; display: none; border: 2.5px solid var(--bg-secondary); transform-origin: center; animation: pulse 2s infinite; }
             @keyframes pulse { 0%, 100% { transform: scale(0.92); opacity: 0.85; } 50% { transform: scale(1.05); opacity: 1; } }
             @media (prefers-reduced-motion: reduce) { .notif-dot { animation: none; } }
             @media (max-width: 640px) {
-                #chat-bubble { bottom: 16px; right: 14px; width: 46px; height: 46px; font-size: 21px; }
-                body.tesis-page #chat-bubble { bottom: 82px; }
-                #chat-panel { bottom: 72px; right: 12px; width: calc(100vw - 24px); max-width: 360px; }
-                body.tesis-page #chat-panel { bottom: 138px; }
+                #chat-bubble { bottom: 16px; right: 14px; width: 50px; height: 50px; font-size: 22px; }
+                body.tesis-page #chat-bubble { bottom: calc(82px + env(safe-area-inset-bottom, 0)); }
+                #chat-panel { bottom: 72px; right: 12px; width: calc(100vw - 24px); height: min(520px, calc(100vh - 96px)); max-height: calc(100vh - 96px); }
+                body.tesis-page #chat-panel { bottom: calc(138px + env(safe-area-inset-bottom, 0)); height: min(520px, calc(100vh - 162px)); max-height: calc(100vh - 162px); }
+            }
+            @media (max-width: 380px) {
+                #chat-header { padding-left: 12px; }
+                #chat-header button { width: 34px; height: 34px; }
+                #chat-messages { padding: 12px; }
+                #chat-input-area { padding: 8px; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                #chat-bubble, #chat-panel, #chat-header button, #send-btn { transition: none; animation: none; }
             }
         </style>
 
-        <button id="chat-bubble" aria-label="Abrir asistente">
+        <button id="chat-bubble" type="button" aria-label="Abrir asistente" aria-expanded="false" aria-controls="chat-panel">
             <i class="ti ti-robot"></i>
             <span class="notif-dot" id="notif-dot"></span>
         </button>
 
-        <div id="chat-panel">
+        <div id="chat-panel" role="dialog" aria-modal="false" aria-labelledby="chat-title">
             <div id="chat-header">
                 <i class="ti ti-robot" style="font-size:20px; color:white;"></i>
-                <span>Asistente ServiGaco</span>
+                <span id="chat-title">Asistente ServiGaco</span>
                 <button id="clear-btn" title="Limpiar chat" aria-label="Limpiar chat"><i class="ti ti-trash"></i></button>
                 <button id="close-btn" aria-label="Cerrar"><i class="ti ti-x"></i></button>
             </div>
             <div id="chat-messages">
-                <div class="msg bot">¡Hola! Dime qué necesitas cotizar o adjunta un PDF para calcular el precio. <i class="ti ti-printer" aria-hidden="true"></i></div>
+                <div class="msg bot">Estoy listo para trabajar contigo. Te ayudo con las reglas, precios y opciones de ambas calculadoras; si quieres completar campos, dime qué datos cargar. <i class="ti ti-robot" aria-hidden="true"></i></div>
             </div>
             <div id="chat-input-area">
                 <input type="file" id="chat-file-input" accept="application/pdf" style="display:none">
@@ -385,6 +408,9 @@ class ServigacoAIChat extends HTMLElement {
         bubble.onclick = () => {
             this.isOpen = !this.isOpen;
             panel.style.display = this.isOpen ? 'flex' : 'none';
+            bubble.classList.toggle('is-open', this.isOpen);
+            bubble.setAttribute('aria-expanded', String(this.isOpen));
+            bubble.setAttribute('aria-label', this.isOpen ? 'Cerrar asistente' : 'Abrir asistente');
             notifDot.style.display = 'none';
             if (this.isOpen) input.focus();
         };
@@ -392,9 +418,25 @@ class ServigacoAIChat extends HTMLElement {
         closeBtn.onclick = () => {
             this.isOpen = false;
             panel.style.display = 'none';
+            bubble.classList.remove('is-open');
+            bubble.setAttribute('aria-expanded', 'false');
+            bubble.setAttribute('aria-label', 'Abrir asistente');
+            bubble.focus();
         };
 
         clearBtn.onclick = () => this.clearChat();
+
+        panel.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-assistant-action]');
+            if (!button) return;
+            const card = button.closest('.assistant-action-card');
+            if (!card) return;
+            if (button.dataset.assistantAction === 'cancel') {
+                card.remove();
+                return;
+            }
+            this.applyFormAction(card._assistantAction, card);
+        });
 
         attachBtn.onclick = () => fileInput.click();
         fileInput.onchange = (e) => {
@@ -444,25 +486,27 @@ class ServigacoAIChat extends HTMLElement {
     clearChat() {
         if (confirm('¿Deseas borrar el historial del chat?')) {
             this.history = [];
+            this.pendingAnalysis = null;
             this.saveHistory();
             const messages = this.querySelector('#chat-messages');
-            messages.innerHTML = '<div class="msg bot">¡Hola! Dime qué necesitas imprimir y te doy el precio al instante. <i class="ti ti-printer" aria-hidden="true"></i></div>';
+            messages.innerHTML = '<div class="msg bot">Estoy listo para trabajar contigo. Te ayudo con las reglas, precios y opciones de ambas calculadoras; si quieres completar campos, dime qué datos cargar. <i class="ti ti-robot" aria-hidden="true"></i></div>';
             if (typeof mostrarNotificacion === 'function') {
                 mostrarNotificacion('Historial del chat borrado', 'info');
             }
         }
     }
 
-    addMsg(text, type) {
+    addMsg(text, type, id = null) {
         const messages = this.querySelector('#chat-messages');
         const div = document.createElement('div');
         div.className = 'msg ' + type;
+        if (id) div.id = id;
         
-        // Formateo básico para mensajes de la IA
-        if (type === 'loading') {
-            // Render HTML directly for loading states (typing indicator)
-            div.innerHTML = text;
-        } else if (type === 'bot') {
+        if (type.split(/\s+/).includes('loading')) {
+            div.setAttribute('role', 'status');
+            div.setAttribute('aria-live', 'polite');
+            div.textContent = text;
+        } else if (type.split(/\s+/).includes('bot')) {
             let formattedText = text
                 .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Negritas
                 .replace(/\n/g, '<br>'); // Saltos de línea
@@ -476,9 +520,113 @@ class ServigacoAIChat extends HTMLElement {
         return div;
     }
 
+    renderFormAction(action) {
+        const config = window.ServigacoAssistantConfig;
+        if (!config) return;
+        const context = config.getCurrentContext(document);
+        const normalized = config.validateAction(action, context.surface, context.values);
+        if (!normalized) return;
+
+        const service = config.getService(normalized.surface, normalized.service);
+        const card = document.createElement('section');
+        card.className = 'assistant-action-card';
+        card.setAttribute('aria-label', 'Datos propuestos para la calculadora');
+        card._assistantAction = normalized;
+
+        const title = document.createElement('strong');
+        title.textContent = `Preparar ${service.label}`;
+        const note = document.createElement('p');
+        note.textContent = `Se completarán ${Object.keys(normalized.fields).length} campos. Solo se reemplazarán los indicados; revisa los datos antes de continuar.`;
+        const list = document.createElement('ul');
+        const fields = Object.entries(normalized.fields).sort(([first], [second]) => {
+            if (normalized.surface !== 'tesis') return 0;
+            if (first === 'tamano') return -1;
+            if (second === 'tamano') return 1;
+            return 0;
+        });
+        fields.forEach(([id, value]) => {
+            const item = document.createElement('li');
+            const definition = service.fields[id];
+            const readableValue = typeof value === 'boolean' ? (value ? 'Sí' : 'No') : value;
+            item.textContent = `${definition.label}: ${readableValue}`;
+            list.appendChild(item);
+        });
+
+        const applyButton = document.createElement('button');
+        applyButton.type = 'button';
+        applyButton.className = 'assistant-action-apply';
+        applyButton.dataset.assistantAction = 'apply';
+        applyButton.textContent = 'Cargar en la calculadora';
+
+        const cancelButton = document.createElement('button');
+        cancelButton.type = 'button';
+        cancelButton.className = 'assistant-action-cancel';
+        cancelButton.dataset.assistantAction = 'cancel';
+        cancelButton.textContent = 'Ahora no';
+
+        card.append(title, note, list, applyButton, cancelButton);
+        this.querySelector('#chat-messages').appendChild(card);
+        this.querySelector('#chat-messages').scrollTop = this.querySelector('#chat-messages').scrollHeight;
+    }
+
+    applyFormAction(action, card) {
+        const config = window.ServigacoAssistantConfig;
+        if (!config) return;
+        const context = config.getCurrentContext(document);
+        const normalized = config.validateAction(action, context.surface, context.values);
+        if (!normalized) {
+            card.remove();
+            this.addMsg('No pude aplicar esos datos porque la calculadora cambió o hay una combinación que no está disponible. Revísala y vuelve a pedírmelo.', 'bot');
+            return;
+        }
+
+        if (normalized.surface === 'general') {
+            const serviceSelector = document.getElementById('tipoServicio');
+            if (!serviceSelector) {
+                this.addMsg('No encontré el selector de servicios. No cambié la cotización.', 'bot');
+                return;
+            }
+            serviceSelector.value = normalized.service;
+            serviceSelector.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        const service = config.getService(normalized.surface, normalized.service);
+        let firstField = null;
+        Object.entries(normalized.fields).forEach(([id, value]) => {
+            const definition = service.fields[id];
+            let element;
+            if (definition.type === 'radio') {
+                element = Array.from(document.querySelectorAll(`input[name="${id}"]`))
+                    .find((candidate) => candidate.value === value);
+                if (element) element.checked = true;
+            } else {
+                element = document.getElementById(id);
+                if (element && definition.type === 'boolean') element.checked = value;
+                else if (element) element.value = value;
+            }
+            if (!element) return;
+            if (!firstField) firstField = element;
+            element.dispatchEvent(new Event('input', { bubbles: true }));
+            element.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+
+        card.remove();
+        if (firstField) {
+            firstField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            firstField.focus({ preventScroll: true });
+        }
+        this.addMsg('Listo. Preparé el formulario y actualicé el cálculo cuando la calculadora lo permite. Revísalo; no agregué nada a la cotización.', 'bot');
+    }
+
     async handlePDFUpload(file) {
         const loadingId = 'pdf-loading-' + Date.now();
-        this.addMsg(`📄 Analizando localmente: ${file.name}...`, 'bot loading', loadingId);
+        const loadingMsg = this.addMsg('', 'bot loading', loadingId);
+        const fileIcon = document.createElement('i');
+        fileIcon.className = 'ti ti-file-text';
+        fileIcon.setAttribute('aria-hidden', 'true');
+        const loadingText = document.createElement('span');
+        loadingText.textContent = `Analizando localmente: ${file.name}...`;
+        loadingMsg.append(fileIcon, loadingText);
 
         try {
             // 🛡️ SOLUCIÓN: Analizar en el cliente para evitar caídas del servidor (OOM)
@@ -535,7 +683,7 @@ class ServigacoAIChat extends HTMLElement {
 
             this.querySelector(`#${loadingId}`)?.remove();
 
-            const summary = `✅ **Documento analizado localmente**\n• Archivo: ${file.name}\n• Total: ${totalPaginas} páginas\n• Color: ${finalColor} | B/N: ${finalBN}\n\n*Los datos se han cargado. Ya puedes preguntarme precios sobre este archivo.*`;
+            const summary = `<i class="ti ti-circle-check" aria-hidden="true"></i> <strong>Documento analizado localmente</strong><br>Archivo: ${file.name}<br>Total: ${totalPaginas} páginas<br>Color: ${finalColor} | B/N: ${finalBN}<br><br><em>Los datos se han cargado. Ya puedes preguntarme precios sobre este archivo.</em>`;
             this.addMsg(summary, 'bot');
 
             // 🛡️ CAMBIO CLAVE: No llamamos a sendMessage automáticamente.
@@ -551,7 +699,7 @@ class ServigacoAIChat extends HTMLElement {
         } catch (error) {
             console.error(error);
             this.querySelector(`#${loadingId}`)?.remove();
-            this.addMsg('❌ No pude analizar el PDF. Intenta subirlo de nuevo.', 'bot');
+            this.addMsg('<i class="ti ti-alert-circle" aria-hidden="true"></i> No pude analizar el PDF. Intenta subirlo de nuevo.', 'bot');
         }
     }
 
@@ -568,12 +716,11 @@ class ServigacoAIChat extends HTMLElement {
 
         if (!silent) {
             // 🛡️ INYECCIÓN DE CONTEXTO: 
-            // Si hay un análisis pendiente, lo adjuntamos al mensaje del usuario
-            // de forma invisible para que la IA sepa de qué archivo hablamos.
+            // Si hay un análisis de PDF reciente, lo adjuntamos al mensaje
+            // para que la IA mantenga el conteo de páginas durante la conversación.
             if (this.pendingAnalysis) {
                 const meta = this.pendingAnalysis;
                 text = `[CONTEXTO PDF: ${meta.nombre}, ${meta.total} págs, Color:${meta.color}, BN:${meta.bn}] ${text}`;
-                this.pendingAnalysis = null; // Limpiar para que no se repita
             }
             this.addMsg(text, 'user');
             input.value = '';
@@ -582,22 +729,51 @@ class ServigacoAIChat extends HTMLElement {
         
         sendBtn.disabled = true;
 
-        const loadingMsg = this.addMsg('<div class="typing-indicator"><span></span><span></span><span></span></div>', 'bot loading');
+        const loadingMsg = this.addMsg('', 'bot loading');
+        loadingMsg.classList.add('typing-indicator');
+        const loadingLabel = document.createElement('span');
+        loadingLabel.className = 'typing-label';
+        loadingLabel.textContent = 'Estoy pensando';
+        const loadingDots = document.createElement('span');
+        loadingDots.className = 'typing-dots';
+        loadingDots.setAttribute('aria-hidden', 'true');
+        for (let index = 0; index < 3; index += 1) {
+            loadingDots.appendChild(document.createElement('i'));
+        }
+        loadingMsg.append(loadingLabel, loadingDots);
 
         try {
             // Si estamos en Live Server (puerto 5500), apuntamos al backend (puerto 3000)
             // De lo contrario, usamos ruta relativa.
             const apiUrl = window.location.port === '5500' ? 'http://localhost:3000/chat-ia' : '/chat-ia';
+            const assistantConfig = window.ServigacoAssistantConfig;
+            const isThesisPage = document.body.classList.contains('tesis-page');
+            const fallbackContext = {
+                surface: isThesisPage ? 'tesis' : 'general',
+                service: isThesisPage ? 'tesis' : (document.getElementById('tipoServicio')?.value || ''),
+                values: {}
+            };
+            const calculatorContext = typeof assistantConfig?.getCurrentContext === 'function'
+                ? assistantConfig.getCurrentContext(document)
+                : fallbackContext;
+            if (calculatorContext === fallbackContext) {
+                console.warn('[Asistente] assistant-config.js no está disponible; enviaré solo la calculadora activa.');
+            }
 
             const res = await fetch(apiUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mensaje: text, history: this.history })
+                body: JSON.stringify({ mensaje: text, history: this.history, context: calculatorContext })
             });
 
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || 'Error en el servidor');
+                const message = typeof errorData.error === 'string'
+                    ? errorData.error
+                    : errorData.error?.message;
+                const requestError = new Error(message || 'No pude completar la respuesta.');
+                requestError.retryable = errorData.retryable === true || res.status === 503 || res.status === 429;
+                throw requestError;
             }
 
             const data = await res.json();
@@ -605,8 +781,12 @@ class ServigacoAIChat extends HTMLElement {
                 loadingMsg.remove();
             }
             
-            const reply = data.reply || 'No pude procesar eso.';
+            if (typeof data.reply !== 'string' || !data.reply.trim()) {
+                throw new Error('El servidor devolvió una respuesta inválida.');
+            }
+            const reply = data.reply;
             this.addMsg(reply, 'bot');
+            if (data.formAction) this.renderFormAction(data.formAction);
             this.history.push({ role: 'user', content: text });
             this.history.push({ role: 'assistant', content: reply });
             this.saveHistory();
@@ -615,7 +795,26 @@ class ServigacoAIChat extends HTMLElement {
             if (loadingMsg) {
                 loadingMsg.remove();
             }
-            this.addMsg('⚠️ Error: No puedo conectar con el servidor. Asegúrate de ejecutar "node server.js".', 'bot');
+            const retryable = e.retryable === true || e.name === 'TypeError';
+            const errorMessage = e.name === 'TypeError'
+                ? 'No pude conectar con el servidor. Revisa la conexión e inténtalo otra vez.'
+                : e.message || 'No pude completar la respuesta.';
+            const errorBubble = this.addMsg('', 'bot');
+            errorBubble.setAttribute('role', 'alert');
+            const message = document.createElement('span');
+            message.textContent = errorMessage;
+            errorBubble.appendChild(message);
+            if (retryable) {
+                const retryButton = document.createElement('button');
+                retryButton.type = 'button';
+                retryButton.className = 'chat-retry-button';
+                retryButton.textContent = 'Reintentar';
+                retryButton.onclick = () => {
+                    errorBubble.remove();
+                    this.sendMessage(text, true);
+                };
+                errorBubble.appendChild(retryButton);
+            }
         }
         sendBtn.disabled = false;
     }
