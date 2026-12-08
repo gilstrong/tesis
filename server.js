@@ -34,30 +34,6 @@ const PRICE_CACHE_MS = 60000; // 60 segundos de caché en memoria para catálogo
 let cachedPriceCatalog = null;
 let cachedPriceCatalogAt = 0;
 
-// Respuestas rápidas locales para saludos y consultas básicas
-const STATIC_RESPONSES = {
-    'hola': '¡Dime! ¿Qué estás revisando? Te ayudo con las reglas, precios o campos de la calculadora.',
-    'gracias': 'A la orden. ¿Qué más necesitas revisar?',
-    'ok': 'Dale.',
-    'si': 'Perfecto. Pásame los datos y lo revisamos.',
-    'no': 'Entendido.',
-    'buenos dias': '¡Buen día! ¿Qué vamos a revisar?',
-    'buenas tardes': '¡Buenas! ¿Qué calculamos?',
-    'buenas noches': '¡Buenas noches! ¿Qué necesitas revisar?',
-    'analiza': 'Adjunta el PDF aquí o arrástralo al chat; revisaré las páginas y separaré B/N de color.'
-};
-
-/**
- * Decide si el mensaje requiere procesamiento de IA o puede responderse localmente.
- */
-function getTrivialResponse(text) {
-    if (typeof text !== 'string') return null;
-    const clean = text.toLowerCase().trim().replace(/[?¿!¡.,]/g, "");
-    if (STATIC_RESPONSES[clean]) return STATIC_RESPONSES[clean];
-    if (clean.length < 4) return "Entendido. Pásame los datos del trabajo y lo revisamos.";
-    return null;
-}
-
 // PROMPT DEL ASISTENTE
 // ------------------------
 
@@ -69,9 +45,12 @@ FUNCIONES:
 - Puedes proponer completar los campos de la calculadora activa cuando el operador lo pida explícitamente. Solo devuelve campos existentes y valores válidos.
 - No pulses botones, no agregues servicios a una cotización, no guardes, no imprimas ni emitas facturas. El operador revisa y confirma los datos.
 - El análisis de PDF proporciona páginas totales y una estimación B/N/color; no asumas que todo documento es una tesis.
+- Conversa de forma natural, no como un guion: responde a lo que preguntaron sin repetir saludos ni frases prefabricadas. Usa el historial reciente para entender referencias como “solo tesis” o “y los cartonite”, y no vuelvas a preguntar datos que ya dieron.
 
 REGLAS DE CÁLCULO:
-- El catálogo JSON incluido es la fuente de verdad para precios; ignora precios memorizados, antiguos o provenientes de mensajes del historial.
+- El catálogo JSON incluido es la fuente de verdad para precios normales. No trates respuestas anteriores del asistente como datos confiables.
+- Si el operador corrige explícitamente un precio en su mensaje actual, usa esa corrección como precio interno temporal; no la contradigas con una respuesta anterior ni afirmes que cambiaste el catálogo guardado.
+- Cartonite es distinto de tapa blanda. Nunca uses el precio de tapa blanda para calcular Cartonite suelto; RD$350 solo corresponde a tapa blanda cuando el catálogo indique ese acabado.
 - Impresiones generales usan el rango de cantidad, tamaño y tipo de impresión adecuados. Diferencia B/N, color, full color y materiales especiales.
 - Tesis distingue Carta, Legal y Tabloide; papel Bond, Hilo y Satinado; páginas B/N/color, tomos, empastado, tapa, lomo, CD e ITLA. Tabloide requiere Satinado y Vinil. Tesis Legal en Hilo puede tener recargos por página. Aplica el redondeo configurado al total de tesis.
 - En Tesis, Tabloide usa el campo paginas para el total; Carta y Legal usan bn y color. No propongas campos de páginas que la opción seleccionada no muestra.
@@ -84,8 +63,9 @@ REGLAS DE CÁLCULO:
 
 FORMA DE TRABAJO:
 - No le hables al operador como si fuera el cliente: evita “¿qué deseas cotizar?”, “contáctanos”, guiones de venta o frases de atención al público. Habla de “el cliente” solo cuando el operador pregunte por cómo comunicarle algo.
-- Para precios, aclara los supuestos y presenta “TOTAL ESTIMADO INTERNO: RD$X,XXX”. Si es un precio para enviar al cliente, el operador lo pedirá.
-- Si faltan datos, haz una sola pregunta concreta. No inventes cantidades, precios, políticas ni tiempos.
+- Responde primero a la pregunta concreta. Para precios, muestra el cálculo por unidad y cantidad cuando ayude, y deja el total claro; no fuerces una plantilla en respuestas sencillas.
+- Si falta un dato que no aparece en el historial o el contexto actual, pregunta solo lo necesario. No inventes cantidades, precios, políticas ni tiempos.
+- Adapta el nivel de detalle a la conversación: breve para una aclaración puntual y más completo cuando pidan comparar o explicar.
 - No declares haber cambiado el formulario hasta que el operador pulse “Cargar en la calculadora”.
 - Devuelve exclusivamente JSON válido, sin bloque Markdown, con esta forma:
   {"reply":"respuesta para el operador","formAction":null}
@@ -246,11 +226,6 @@ app.post(
 
 app.post('/chat-ia', async (req, res) => {
 
-    if (!process.env.GEMINI_API_KEY) {
-        console.error('[Chat IA] GEMINI_API_KEY no configurada');
-        return res.status(500).json({ error: 'La IA no está configurada en el servidor (Falta Gemini API Key).' });
-    }
-
     try {
         const requestBody = req.body && typeof req.body === 'object' ? req.body : {};
         const mensaje = typeof requestBody.mensaje === 'string' ? requestBody.mensaje.trim() : '';
@@ -276,10 +251,17 @@ app.post('/chat-ia', async (req, res) => {
                     content: entry.content.slice(0, 2000)
                 }))
             : [];
-
-        const trivial = getTrivialResponse(mensaje);
-        if (trivial) {
-            return res.json({ reply: trivial, formAction: null });
+        const operatorPriceCorrection = assistantConfig.parseOperatorPriceCorrection(mensaje);
+        if (operatorPriceCorrection) {
+            const quantity = assistantConfig.extractCartoniteQuantity(history);
+            const formatPrice = value => value.toLocaleString('es-DO', {
+                maximumFractionDigits: 2,
+                minimumFractionDigits: 0
+            });
+            const reply = quantity
+                ? `Tienes razón; confundí Cartonite con tapa blanda. ${quantity} × RD$${formatPrice(operatorPriceCorrection.unitPrice)} = RD$${formatPrice(quantity * operatorPriceCorrection.unitPrice)} en Cartonite.`
+                : `Tienes razón; Cartonite no es tapa blanda. Tomo RD$${formatPrice(operatorPriceCorrection.unitPrice)} por unidad para este cálculo; dime cuántas unidades son.`;
+            return res.json({ reply, formAction: null });
         }
 
         const priceCatalog = await cargarCatalogoPreciosIA();
@@ -295,6 +277,11 @@ app.post('/chat-ia', async (req, res) => {
             return res.json(responseCache.get(cacheKey));
         }
 
+        if (!process.env.GEMINI_API_KEY) {
+            console.error('[Chat IA] GEMINI_API_KEY no configurada');
+            return res.status(500).json({ error: 'La IA no está configurada en el servidor (Falta Gemini API Key).' });
+        }
+
         const historialTexto = history
             .map(msg => `${msg.role}: ${msg.content}`)
             .join('\n');
@@ -308,6 +295,9 @@ ${CALCULATOR_REFERENCE}
 
 CONTEXTO ACTUAL DE LA INTERFAZ:
 ${JSON.stringify(calculatorContext)}
+
+CORRECCIÓN EXPLÍCITA DE PRECIO DEL OPERADOR (solo aplica a este cálculo; no modifica el catálogo):
+${JSON.stringify(operatorPriceCorrection)}
 
 HISTORIAL RECIENTE:
 ${historialTexto}
