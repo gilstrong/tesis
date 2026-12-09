@@ -336,7 +336,7 @@ ${mensaje}
                     'Authorization': `Bearer ${process.env.GROQ_API_KEY}`
                 },
                 body: JSON.stringify({
-                    model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+                    model: process.env.GROQ_MODEL || 'llama-3.1-8b-instant',
                     temperature: 0.2,
                     response_format: { type: 'json_object' },
                     messages: [
