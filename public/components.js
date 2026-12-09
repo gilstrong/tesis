@@ -820,8 +820,7 @@ class ServigacoAIChat extends HTMLElement {
     }
 }
 
-customElements.define('servigaco-ai-chat', ServigacoAIChat);
-document.body.insertAdjacentHTML('beforeend', '<servigaco-ai-chat></servigaco-ai-chat>');
+// Asistente IA desactivado y removido.
 
 const SETTINGS_SECTIONS = [
     {

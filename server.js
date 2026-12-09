@@ -7,7 +7,6 @@ const crypto = require('crypto');
 const { GoogleGenAI } = require('@google/genai');
 const cors = require('cors');
 const { DEFAULTS: DEFAULT_PRICE_CATALOG, buildCatalog, validate: validatePriceCatalog } = require('./public/pricing-config');
-const assistantConfig = require('./public/assistant-config');
 
 // Inicialización consolidada y robusta de Firebase Admin SDK
 const { admin, db } = require('./config/firebase');
@@ -42,6 +41,7 @@ const SYSTEM = `Eres el copiloto interno de ServiGaco, una imprenta en Repúblic
 
 FUNCIONES:
 - Dominas ambas calculadoras, sus opciones, campos, restricciones y diferencias. Usa la referencia de capacidades y el estado actual que llegan en cada consulta.
+- Detecta palabras clave del negocio para ubicar el servicio correcto: "tesis", "monográfico", "anteproyecto" o "proyecto de grado" corresponden a la Calculadora de Tesis (tesis); "impresión", "copias", "espiral", "encuadernado", "ploteo", "cartonite", "lona", "cintra", "plastificado", "libro" o "booklet/folleto" corresponden a la Calculadora General (general) y su servicio específico.
 - Explica cómo completar los formularios, compara alternativas y calcula estimados internos usando el catálogo dinámico actual.
 - Puedes proponer completar los campos de la calculadora activa cuando el operador lo pida explícitamente. Solo devuelve campos existentes y valores válidos.
 - No pulses botones, no agregues servicios a una cotización, no guardes, no imprimas ni emitas facturas. El operador revisa y confirma los datos.
@@ -51,7 +51,9 @@ FUNCIONES:
 REGLAS DE CÁLCULO:
 - El catálogo JSON incluido es la fuente de verdad para precios normales. No trates respuestas anteriores del asistente como datos confiables.
 - Antes de responder un total, verifica paso a paso: (1) precio unitario exacto del catálogo según rango/tamaño/material, (2) multiplicación por cantidad/páginas/tomos/ejemplares, (3) suma de adicionales (empastado, lomo, CD, corte, etc.) y (4) redondeo si aplica. Nunca estimes "a ojo".
-- Si el operador pide calcular **dos o más servicios o ítems a la vez** (ej. "calcula X y también Y"), calcúlalos **por separado**, muestra el subtotal de cada uno con su fórmula y al final suma el **total general**. No mezcles campos ni precios entre servicios; en ese caso deja formAction en null (porque el formulario solo carga un servicio a la vez) y pregunta cuál desea cargar si hace falta.
+- Si el operador pide calcular **dos o más servicios o ítems a la vez** (ej. "calcula X y también Y" o "calculame eso en satinado y aparte agregame 4 hojas en cartonite"), calcúlalos **por separado** en el chat, muestra el subtotal de cada uno con su fórmula y al final suma el **total general**. No mezcles campos ni precios entre servicios; en ese caso deja formAction en null (porque la calculadora solo carga un servicio por turno).
+- Nunca confundas **páginas** (de un PDF o del mensaje) con **tomos** o **ejemplares**: las páginas van multiplicadas por el costo de impresión y los tomos/ejemplares multiplican el total por tomo.
+- Cuando pidan **impresión en cartonite** sin indicar tamaño, calcula primero los demás ítems que sí tengan datos completos y pregúntale qué tamaño tiene el cartonite y si lo cotiza en la misma calculadora o por separado. No asumas el tamaño del cartonite por tu cuenta.
 - Si el operador corrige explícitamente un precio de cualquier producto o servicio en su mensaje actual o en el historial reciente, usa esa corrección como precio interno temporal para la conversación; no la contradigas ni afirmes que cambiaste el catálogo guardado.
 - Cartonite es distinto de tapa blanda. Nunca uses el precio de tapa blanda para calcular Cartonite suelto; RD$350 solo corresponde a tapa blanda cuando el catálogo indique ese acabado.
 - Impresiones generales usan el rango de cantidad, tamaño y tipo de impresión adecuados. Diferencia B/N, color, full color y materiales especiales.
@@ -78,7 +80,7 @@ FORMA DE TRABAJO:
 - En formAction usa IDs y valores exactos de la referencia de capacidades. Usa números para cantidades, booleanos para checkbox y strings exactos para selects/radios. No incluyas campos sin confirmar ni campos de precio manual.
 - Si faltan datos o la combinación no está disponible, deja formAction en null y explica qué dato falta.`;
 
-const CALCULATOR_REFERENCE = assistantConfig.describeCalculators();
+const CALCULATOR_REFERENCE = '';
 
 function fetchRealtimeJson(nodePath) {
     const databaseUrl = (process.env.FIREBASE_DATABASE_URL || 'https://servigaco-default-rtdb.firebaseio.com').replace(/\/+$/, '');
@@ -293,9 +295,11 @@ app.post('/chat-ia', async (req, res) => {
             return res.json(responseCache.get(cacheKey));
         }
 
-        if (!process.env.GEMINI_API_KEY) {
-            console.error('[Chat IA] GEMINI_API_KEY no configurada');
-            return res.status(500).json({ error: 'La IA no está configurada en el servidor (Falta Gemini API Key).' });
+        const hasGroq = Boolean(process.env.GROQ_API_KEY);
+        const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+        if (!hasGroq && !hasGemini) {
+            console.error('[Chat IA] Ni GROQ_API_KEY ni GEMINI_API_KEY están configuradas');
+            return res.status(500).json({ error: 'La IA no está configurada en el servidor (Falta API Key).' });
         }
 
         const historialTexto = history
@@ -322,20 +326,50 @@ MENSAJE DEL OPERADOR:
 ${mensaje}
 `;
 
-        const MODEL = 'gemini-2.5-flash';
-        const response = await ai.models.generateContent({
-            model: MODEL,
-            contents: prompt,
-            config: {
-                systemInstruction: SYSTEM,
-                responseMimeType: 'application/json'
+        let rawText = '';
+        if (hasGroq) {
+            const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${process.env.GROQ_API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+                    temperature: 0.2,
+                    response_format: { type: 'json_object' },
+                    messages: [
+                        { role: 'system', content: SYSTEM },
+                        { role: 'user', content: prompt }
+                    ]
+                })
+            });
+            if (!groqRes.ok) {
+                const errText = await groqRes.text().catch(() => '');
+                const err = new Error(`Groq respondió HTTP ${groqRes.status}: ${errText.slice(0, 200)}`);
+                err.status = groqRes.status;
+                throw err;
             }
-        });
+            const groqData = await groqRes.json();
+            rawText = typeof groqData?.choices?.[0]?.message?.content === 'string'
+                ? groqData.choices[0].message.content.trim()
+                : '';
+        } else {
+            const MODEL = 'gemini-2.5-flash';
+            const response = await ai.models.generateContent({
+                model: MODEL,
+                contents: prompt,
+                config: {
+                    systemInstruction: SYSTEM,
+                    responseMimeType: 'application/json'
+                }
+            });
+            rawText = typeof response?.text === 'string' ? response.text.trim() : '';
+        }
 
-        const rawText = typeof response?.text === 'string' ? response.text.trim() : '';
         if (!rawText) {
             return res.status(503).json({
-                error: 'Gemini devolvió una respuesta vacía. Puedes reintentar en unos segundos.',
+                error: 'La IA devolvió una respuesta vacía. Puedes reintentar en unos segundos.',
                 retryable: true
             });
         }
