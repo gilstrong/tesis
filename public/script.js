@@ -3010,17 +3010,18 @@ document.addEventListener('DOMContentLoaded', () => {
   wrapper.className = 'sg-uni-dropdown';
   wrapper.style.position = 'relative';
 
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
+  const trigger = document.createElement('div');
+  trigger.setAttribute('role', 'button');
+  trigger.setAttribute('tabindex', '0');
   trigger.className = 'sg-uni-trigger';
-  trigger.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0.75rem 1rem;border-radius:0.75rem;border:1px solid var(--border-light, #d1d5db);background:var(--bg-input, #fff);color:inherit;font:inherit;text-align:left;cursor:pointer;';
+  trigger.style.cssText = 'width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0.75rem 1rem;border-radius:0.75rem;border:1px solid var(--border-light, #cbd5e1);background:var(--bg-input, rgba(255,255,255,0.9));color:var(--text-primary, inherit);font:inherit;text-align:left;cursor:pointer;';
 
   const menu = document.createElement('div');
   menu.className = 'sg-uni-menu';
-  menu.style.cssText = 'display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:280px;overflow-y:auto;border-radius:0.75rem;border:1px solid var(--border-light, #d1d5db);background:var(--bg-card, #fff);box-shadow:0 10px 25px rgba(0,0,0,0.12);padding:4px;';
+  menu.style.cssText = 'display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:999;max-height:280px;overflow-y:auto;border-radius:0.75rem;border:1px solid var(--border-light, #cbd5e1);background:var(--bg-card, #ffffff);color:var(--text-primary, #111827);box-shadow:0 12px 28px rgba(0,0,0,0.18);padding:6px;';
 
   const renderBadge = (badge) => badge
-    ? `<img src="https://www.google.com/s2/favicons?domain=${badge.domain}&sz=64" alt="${badge.text}" width="22" height="22" style="width:22px;height:22px;border-radius:5px;object-fit:contain;flex-shrink:0;background:#fff;" onerror="this.style.display='none'" /><span style="display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;background:${badge.bg};color:${badge.fg};flex-shrink:0;">${badge.text}</span>`
+    ? `<img src="https://www.google.com/s2/favicons?domain=${badge.domain}&sz=128" alt="${badge.text}" width="24" height="24" style="width:24px;height:24px;border-radius:6px;object-fit:contain;flex-shrink:0;background:#fff;padding:1px;" onerror="this.style.display='none'" /><span style="display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;background:${badge.bg};color:${badge.fg};flex-shrink:0;">${badge.text}</span>`
     : '';
 
   const updateTrigger = () => {
@@ -3042,12 +3043,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   function addOptionItem(opt) {
-    const item = document.createElement('button');
-    item.type = 'button';
+    const item = document.createElement('div');
+    item.setAttribute('role', 'option');
+    item.setAttribute('tabindex', '0');
     const badge = getUniBadge(opt.value);
-    item.style.cssText = 'width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border:none;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:0.92rem;text-align:left;cursor:pointer;';
-    item.innerHTML = `${renderBadge(badge)}<span>${opt.textContent}</span>`;
-    item.addEventListener('mouseenter', () => { item.style.background = 'rgba(99,102,241,0.1)'; });
+    item.style.cssText = 'width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:8px 10px;border:none;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:0.92rem;text-align:left;cursor:pointer;';
+    item.innerHTML = `${renderBadge(badge)}<span style="flex:1;min-width:0;">${opt.textContent}</span>`;
+    item.addEventListener('mouseenter', () => { item.style.background = 'rgba(99,102,241,0.12)'; });
     item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
     item.addEventListener('click', () => {
       plantillaUniversidad.value = opt.value;
