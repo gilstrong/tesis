@@ -486,6 +486,7 @@ class ServigacoAIChat extends HTMLElement {
     clearChat() {
         if (confirm('¿Deseas borrar el historial del chat?')) {
             this.history = [];
+            this.pendingAnalysis = null;
             this.saveHistory();
             const messages = this.querySelector('#chat-messages');
             messages.innerHTML = '<div class="msg bot">Estoy listo para trabajar contigo. Te ayudo con las reglas, precios y opciones de ambas calculadoras; si quieres completar campos, dime qué datos cargar. <i class="ti ti-robot" aria-hidden="true"></i></div>';
@@ -715,12 +716,11 @@ class ServigacoAIChat extends HTMLElement {
 
         if (!silent) {
             // 🛡️ INYECCIÓN DE CONTEXTO: 
-            // Si hay un análisis pendiente, lo adjuntamos al mensaje del usuario
-            // de forma invisible para que la IA sepa de qué archivo hablamos.
+            // Si hay un análisis de PDF reciente, lo adjuntamos al mensaje
+            // para que la IA mantenga el conteo de páginas durante la conversación.
             if (this.pendingAnalysis) {
                 const meta = this.pendingAnalysis;
                 text = `[CONTEXTO PDF: ${meta.nombre}, ${meta.total} págs, Color:${meta.color}, BN:${meta.bn}] ${text}`;
-                this.pendingAnalysis = null; // Limpiar para que no se repita
             }
             this.addMsg(text, 'user');
             input.value = '';
@@ -820,8 +820,7 @@ class ServigacoAIChat extends HTMLElement {
     }
 }
 
-customElements.define('servigaco-ai-chat', ServigacoAIChat);
-document.body.insertAdjacentHTML('beforeend', '<servigaco-ai-chat></servigaco-ai-chat>');
+// Asistente IA desactivado y removido.
 
 const SETTINGS_SECTIONS = [
     {
