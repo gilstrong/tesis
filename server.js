@@ -31,7 +31,7 @@ const ai = new GoogleGenAI({
 
 const responseCache = new Map();
 const MAX_CACHE_SIZE = 50;
-const PRICE_CACHE_MS = 60000; // 60 segundos de caché en memoria para catálogos
+const PRICE_CACHE_MS = 10000; // 10 segundos de caché en memoria para catálogos
 let cachedPriceCatalog = null;
 let cachedPriceCatalogAt = 0;
 
@@ -42,6 +42,7 @@ const SYSTEM = `Eres el copiloto interno de ServiGaco, una imprenta en Repúblic
 
 FUNCIONES:
 - Dominas ambas calculadoras, sus opciones, campos, restricciones y diferencias. Usa la referencia de capacidades y el estado actual que llegan en cada consulta.
+- Detecta palabras clave del negocio para ubicar el servicio correcto: "tesis", "monográfico", "anteproyecto" o "proyecto de grado" corresponden a la Calculadora de Tesis (tesis); "impresión", "copias", "espiral", "encuadernado", "ploteo", "cartonite", "lona", "cintra", "plastificado", "libro" o "booklet/folleto" corresponden a la Calculadora General (general) y su servicio específico.
 - Explica cómo completar los formularios, compara alternativas y calcula estimados internos usando el catálogo dinámico actual.
 - Puedes proponer completar los campos de la calculadora activa cuando el operador lo pida explícitamente. Solo devuelve campos existentes y valores válidos.
 - No pulses botones, no agregues servicios a una cotización, no guardes, no imprimas ni emitas facturas. El operador revisa y confirma los datos.
@@ -50,7 +51,11 @@ FUNCIONES:
 
 REGLAS DE CÁLCULO:
 - El catálogo JSON incluido es la fuente de verdad para precios normales. No trates respuestas anteriores del asistente como datos confiables.
-- Si el operador corrige explícitamente un precio en su mensaje actual, usa esa corrección como precio interno temporal; no la contradigas con una respuesta anterior ni afirmes que cambiaste el catálogo guardado.
+- Antes de responder un total, verifica paso a paso: (1) precio unitario exacto del catálogo según rango/tamaño/material, (2) multiplicación por cantidad/páginas/tomos/ejemplares, (3) suma de adicionales (empastado, lomo, CD, corte, etc.) y (4) redondeo si aplica. Nunca estimes "a ojo".
+- Si el operador pide calcular **dos o más servicios o ítems a la vez** (ej. "calcula X y también Y" o "calculame eso en satinado y aparte agregame 4 hojas en cartonite"), calcúlalos **por separado** en el chat, muestra el subtotal de cada uno con su fórmula y al final suma el **total general**. No mezcles campos ni precios entre servicios; en ese caso deja formAction en null (porque la calculadora solo carga un servicio por turno).
+- Nunca confundas **páginas** (de un PDF o del mensaje) con **tomos** o **ejemplares**: las páginas van multiplicadas por el costo de impresión y los tomos/ejemplares multiplican el total por tomo.
+- Cuando pidan **impresión en cartonite** sin indicar tamaño, calcula primero los demás ítems que sí tengan datos completos y pregúntale qué tamaño tiene el cartonite y si lo cotiza en la misma calculadora o por separado. No asumas el tamaño del cartonite por tu cuenta.
+- Si el operador corrige explícitamente un precio de cualquier producto o servicio en su mensaje actual o en el historial reciente, usa esa corrección como precio interno temporal para la conversación; no la contradigas ni afirmes que cambiaste el catálogo guardado.
 - Cartonite es distinto de tapa blanda. Nunca uses el precio de tapa blanda para calcular Cartonite suelto; RD$350 solo corresponde a tapa blanda cuando el catálogo indique ese acabado.
 - Impresiones generales usan el rango de cantidad, tamaño y tipo de impresión adecuados. Diferencia B/N, color, full color y materiales especiales.
 - Tesis distingue Carta, Legal y Tabloide; papel Bond, Hilo y Satinado; páginas B/N/color, tomos, empastado, tapa, lomo, CD e ITLA. Tabloide requiere Satinado y Vinil. Tesis Legal en Hilo puede tener recargos por página. Aplica el redondeo configurado al total de tesis.
@@ -225,6 +230,19 @@ app.post(
 // CHAT IA
 // ------------------------
 
+app.post('/chat-ia/refresh-prices', async (req, res) => {
+    try {
+        cachedPriceCatalog = null;
+        cachedPriceCatalogAt = 0;
+        responseCache.clear();
+        await cargarCatalogoPreciosIA();
+        res.json({ ok: true, message: 'Catálogo de precios actualizado.' });
+    } catch (error) {
+        console.error('[Chat IA] Error al refrescar precios:', error);
+        res.status(500).json({ ok: false, error: 'No se pudo refrescar el catálogo de precios.' });
+    }
+});
+
 app.post('/chat-ia', async (req, res) => {
 
     try {
@@ -246,7 +264,7 @@ app.post('/chat-ia', async (req, res) => {
                     (entry.role === 'user' || entry.role === 'assistant') &&
                     typeof entry.content === 'string'
                 )
-                .slice(-6)
+                .slice(-16)
                 .map((entry) => ({
                     role: entry.role,
                     content: entry.content.slice(0, 2000)
@@ -317,8 +335,16 @@ ${mensaje}
             }
         });
 
+        const rawText = typeof response?.text === 'string' ? response.text.trim() : '';
+        if (!rawText) {
+            return res.status(503).json({
+                error: 'Gemini devolvió una respuesta vacía. Puedes reintentar en unos segundos.',
+                retryable: true
+            });
+        }
+
         const assistantResponse = assistantConfig.parseAssistantResponse(
-            response.text,
+            rawText,
             calculatorContext.surface,
             calculatorContext.values
         );
