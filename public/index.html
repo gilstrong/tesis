@@ -87,6 +87,51 @@
 
       <!-- Formulario de cotización -->
       <form id="formCotizacion" aria-label="Formulario de cálculo">
+
+        <!-- Plantilla rápida por Universidad / Facultad -->
+        <div class="form-group">
+          <label for="plantillaUniversidad">
+            <span class="label-icon"><i class="ti ti-building-bank" aria-hidden="true"></i></span>
+            Formato por Universidad / Facultad (Opcional)
+          </label>
+          <select id="plantillaUniversidad" name="plantillaUniversidad">
+            <option value="">-- Personalizado / Elegir manualmente --</option>
+            <optgroup label="UASD">
+              <option value="uasd_salud">UASD — Ciencias de la Salud / Medicina (Tapa Amarilla)</option>
+              <option value="uasd_ingenieria">UASD — Ingeniería (Carta, Tapa Dura Azul Marino)</option>
+              <option value="uasd_arquitectura">UASD — Arquitectura (Legal 8.5x14, Bond, Vinil)</option>
+              <option value="uasd_derecho">UASD — Ciencias Jurídicas / Derecho (Tapa Azul Marino)</option>
+            </optgroup>
+            <optgroup label="ITLA">
+              <option value="itla_general">ITLA — Proyecto Final (Precio ITLA + Tapa Azul)</option>
+            </optgroup>
+            <optgroup label="UTESA">
+              <option value="utesa_salud">UTESA — Ciencias de la Salud (Tapa Verde Botella)</option>
+              <option value="utesa_humanidades">UTESA — Humanidades / Educación / Psicología (Tapa Roja)</option>
+              <option value="utesa_ingenieria">UTESA — Ingeniería / Económicas (Tapa Negra)</option>
+            </optgroup>
+            <optgroup label="O&M">
+              <option value="om_derecho">O&M — Derecho (Tapa Roja)</option>
+              <option value="om_educacion">O&M — Educación / Psicología (Tapa Negra)</option>
+              <option value="om_ingenieria">O&M — Ingeniería Civil / Industrial / Electrónica (Tapa Azul Marino)</option>
+              <option value="om_sistemas">O&M — Ingeniería / Lic. en Sistemas (Tapa Blanca)</option>
+            </optgroup>
+            <optgroup label="UNPHU (Con Lomo)">
+              <option value="unphu_arquitectura">UNPHU — Arquitectura y Artes (Tapa Azul Cielo, Bond)</option>
+              <option value="unphu_tecnologia">UNPHU — Ciencias y Tecnología / Ingenierías (Tapa Azul Marino, Bond)</option>
+              <option value="unphu_quimica">UNPHU — Química (Tapa Azul Marino, Papel Hilo, Con Lomo)</option>
+              <option value="unphu_salud">UNPHU — Ciencias de la Salud (Tapa Amarilla, Bond)</option>
+              <option value="unphu_derecho">UNPHU — Ciencias Jurídicas / Derecho (Tapa Roja, Bond)</option>
+              <option value="unphu_humanidades">UNPHU — Humanidades y Educación (Tapa Morada, Bond)</option>
+              <option value="unphu_agropecuaria">UNPHU — Ciencias Agropecuarias (Tapa Verde Botella, Bond)</option>
+            </optgroup>
+            <optgroup label="PUCMM & UNAPEC">
+              <option value="pucmm_postgrado">PUCMM — Postgrado / Maestrías (Tapa Roja, Hilo, Con Lomo)</option>
+              <option value="pucmm_grado">PUCMM — Grado (Tapa Azul Marino, Hilo, Con Lomo)</option>
+              <option value="unapec_general">UNAPEC — Interdisciplinario (Tapa Negra, Con Lomo)</option>
+            </optgroup>
+          </select>
+        </div>
         
         <!-- Precio Especial ITLA -->
         <div class="form-group" style="margin-bottom: 1.5rem;">

@@ -2958,3 +2958,142 @@ window.lomo_cerrarModal = lomo_cerrarModal;
 window.lomo_clickOutside = lomo_clickOutside;
 window.lomo_calcular = lomo_calcular;
 window.lomo_aplicarAlFormulario = lomo_aplicarAlFormulario;
+
+// Plantillas rápidas por Universidad / Facultad
+document.addEventListener('DOMContentLoaded', () => {
+  const plantillaUniversidad = document.getElementById('plantillaUniversidad');
+  if (!plantillaUniversidad) return;
+
+  const PLANTILLAS_UNIVERSIDADES = {
+    uasd_salud: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'amarillo_medicina', lomo: 'no', cd: 'si' },
+    uasd_ingenieria: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'no', cd: 'si' },
+    uasd_arquitectura: { itla: false, tamano: 'legal', papel: 'bond', empastado: 'vinil', color: 'azul_marino', lomo: 'no', cd: 'si' },
+    uasd_derecho: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'no', cd: 'si' },
+    itla_general: { itla: true, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
+    utesa_salud: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'verde_botella', lomo: 'si', cd: 'si' },
+    utesa_humanidades: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'rojo', lomo: 'si', cd: 'si' },
+    utesa_ingenieria: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'negro', lomo: 'si', cd: 'si' },
+    om_derecho: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'rojo', lomo: 'si', cd: 'si' },
+    om_educacion: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'negro', lomo: 'si', cd: 'si' },
+    om_ingenieria: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
+    om_sistemas: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'blanco', lomo: 'si', cd: 'si' },
+    pucmm_postgrado: { itla: false, tamano: 'carta', papel: 'hilo', empastado: 'tapa_dura', color: 'rojo', lomo: 'si', cd: 'si' },
+    pucmm_grado: { itla: false, tamano: 'carta', papel: 'hilo', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
+    unphu_arquitectura: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_cielo', lomo: 'si', cd: 'si' },
+    unphu_tecnologia: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
+    unphu_quimica: { itla: false, tamano: 'carta', papel: 'hilo', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
+    unphu_salud: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'amarillo_medicina', lomo: 'si', cd: 'si' },
+    unphu_derecho: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'rojo', lomo: 'si', cd: 'si' },
+    unphu_humanidades: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'morado', lomo: 'si', cd: 'si' },
+    unphu_agropecuaria: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'verde_botella', lomo: 'si', cd: 'si' },
+    unapec_general: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'negro', lomo: 'si', cd: 'si' }
+  };
+
+  const UNI_BADGES = {
+    uasd: { text: 'UASD', bg: '#003366', fg: '#ffffff', domain: 'uasd.edu.do' },
+    itla: { text: 'ITLA', bg: '#1d4ed8', fg: '#ffffff', domain: 'itla.edu.do' },
+    utesa: { text: 'UTESA', bg: '#15803d', fg: '#ffffff', domain: 'utesa.edu' },
+    om: { text: 'O&M', bg: '#b91c1c', fg: '#ffffff', domain: 'udoym.edu.do' },
+    unphu: { text: 'UNPHU', bg: '#166534', fg: '#ffffff', domain: 'unphu.edu.do' },
+    pucmm: { text: 'PUCMM', bg: '#7f1d1d', fg: '#ffffff', domain: 'pucmm.edu.do' },
+    unapec: { text: 'APEC', bg: '#1f2937', fg: '#ffffff', domain: 'unapec.edu.do' }
+  };
+
+  const getUniBadge = (val) => {
+    const key = Object.keys(UNI_BADGES).find(k => val.startsWith(k + '_'));
+    return key ? UNI_BADGES[key] : null;
+  };
+
+  // Construir desplegable visual con el mismo estilo de la app + logos/badges
+  plantillaUniversidad.style.display = 'none';
+  const wrapper = document.createElement('div');
+  wrapper.className = 'sg-uni-dropdown';
+  wrapper.style.position = 'relative';
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'sg-uni-trigger';
+  trigger.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0.75rem 1rem;border-radius:0.75rem;border:1px solid var(--border-light, #d1d5db);background:var(--bg-input, #fff);color:inherit;font:inherit;text-align:left;cursor:pointer;';
+
+  const menu = document.createElement('div');
+  menu.className = 'sg-uni-menu';
+  menu.style.cssText = 'display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:280px;overflow-y:auto;border-radius:0.75rem;border:1px solid var(--border-light, #d1d5db);background:var(--bg-card, #fff);box-shadow:0 10px 25px rgba(0,0,0,0.12);padding:4px;';
+
+  const renderBadge = (badge) => badge
+    ? `<img src="https://www.google.com/s2/favicons?domain=${badge.domain}&sz=64" alt="${badge.text}" width="22" height="22" style="width:22px;height:22px;border-radius:5px;object-fit:contain;flex-shrink:0;background:#fff;" onerror="this.style.display='none'" /><span style="display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;background:${badge.bg};color:${badge.fg};flex-shrink:0;">${badge.text}</span>`
+    : '';
+
+  const updateTrigger = () => {
+    const opt = plantillaUniversidad.options[plantillaUniversidad.selectedIndex];
+    const badge = getUniBadge(plantillaUniversidad.value);
+    trigger.innerHTML = `<span style="display:flex;align-items:center;gap:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${renderBadge(badge)}<span>${opt ? opt.textContent : ''}</span></span><i class="ti ti-chevron-down" aria-hidden="true"></i>`;
+  };
+
+  Array.from(plantillaUniversidad.children).forEach(node => {
+    if (node.tagName === 'OPTGROUP') {
+      const header = document.createElement('div');
+      header.textContent = node.label;
+      header.style.cssText = 'padding:6px 10px 2px;font-size:11px;font-weight:700;opacity:0.65;text-transform:uppercase;';
+      menu.appendChild(header);
+      Array.from(node.children).forEach(opt => addOptionItem(opt));
+    } else if (node.tagName === 'OPTION') {
+      addOptionItem(node);
+    }
+  });
+
+  function addOptionItem(opt) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    const badge = getUniBadge(opt.value);
+    item.style.cssText = 'width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border:none;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:0.92rem;text-align:left;cursor:pointer;';
+    item.innerHTML = `${renderBadge(badge)}<span>${opt.textContent}</span>`;
+    item.addEventListener('mouseenter', () => { item.style.background = 'rgba(99,102,241,0.1)'; });
+    item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
+    item.addEventListener('click', () => {
+      plantillaUniversidad.value = opt.value;
+      plantillaUniversidad.dispatchEvent(new Event('change', { bubbles: true }));
+      updateTrigger();
+      menu.style.display = 'none';
+    });
+    menu.appendChild(item);
+  }
+
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+  });
+  document.addEventListener('click', () => { menu.style.display = 'none'; });
+
+  updateTrigger();
+  wrapper.append(trigger, menu);
+  plantillaUniversidad.parentNode.insertBefore(wrapper, plantillaUniversidad.nextSibling);
+
+  plantillaUniversidad.addEventListener('change', () => {
+    const preset = PLANTILLAS_UNIVERSIDADES[plantillaUniversidad.value];
+    if (!preset) return;
+
+    const itla = document.getElementById('itlaCheckbox');
+    if (itla) {
+      itla.checked = Boolean(preset.itla);
+      itla.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    const setField = (id, val) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = val;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    setField('tamano', preset.tamano);
+    setField('papel', preset.papel);
+    setField('tipoEmpastado', preset.empastado);
+    setField('colorTapa', preset.color);
+    setField('lomo', preset.lomo);
+    setField('llevaCd', preset.cd);
+
+    if (typeof mostrarNotificacion === 'function') {
+      mostrarNotificacion('Formato universitario aplicado. Solo ingresa páginas y tomos.', 'success');
+    }
+  });
+});
