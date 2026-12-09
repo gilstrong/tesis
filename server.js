@@ -296,9 +296,11 @@ app.post('/chat-ia', async (req, res) => {
             return res.json(responseCache.get(cacheKey));
         }
 
-        if (!process.env.GEMINI_API_KEY) {
-            console.error('[Chat IA] GEMINI_API_KEY no configurada');
-            return res.status(500).json({ error: 'La IA no está configurada en el servidor (Falta Gemini API Key).' });
+        const hasGroq = Boolean(process.env.GROQ_API_KEY);
+        const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+        if (!hasGroq && !hasGemini) {
+            console.error('[Chat IA] Ni GROQ_API_KEY ni GEMINI_API_KEY están configuradas');
+            return res.status(500).json({ error: 'La IA no está configurada en el servidor (Falta API Key).' });
         }
 
         const historialTexto = history
@@ -325,20 +327,50 @@ MENSAJE DEL OPERADOR:
 ${mensaje}
 `;
 
-        const MODEL = 'gemini-2.5-flash';
-        const response = await ai.models.generateContent({
-            model: MODEL,
-            contents: prompt,
-            config: {
-                systemInstruction: SYSTEM,
-                responseMimeType: 'application/json'
+        let rawText = '';
+        if (hasGroq) {
+            const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${process.env.GROQ_API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+                    temperature: 0.2,
+                    response_format: { type: 'json_object' },
+                    messages: [
+                        { role: 'system', content: SYSTEM },
+                        { role: 'user', content: prompt }
+                    ]
+                })
+            });
+            if (!groqRes.ok) {
+                const errText = await groqRes.text().catch(() => '');
+                const err = new Error(`Groq respondió HTTP ${groqRes.status}: ${errText.slice(0, 200)}`);
+                err.status = groqRes.status;
+                throw err;
             }
-        });
+            const groqData = await groqRes.json();
+            rawText = typeof groqData?.choices?.[0]?.message?.content === 'string'
+                ? groqData.choices[0].message.content.trim()
+                : '';
+        } else {
+            const MODEL = 'gemini-2.5-flash';
+            const response = await ai.models.generateContent({
+                model: MODEL,
+                contents: prompt,
+                config: {
+                    systemInstruction: SYSTEM,
+                    responseMimeType: 'application/json'
+                }
+            });
+            rawText = typeof response?.text === 'string' ? response.text.trim() : '';
+        }
 
-        const rawText = typeof response?.text === 'string' ? response.text.trim() : '';
         if (!rawText) {
             return res.status(503).json({
-                error: 'Gemini devolvió una respuesta vacía. Puedes reintentar en unos segundos.',
+                error: 'La IA devolvió una respuesta vacía. Puedes reintentar en unos segundos.',
                 retryable: true
             });
         }
