@@ -2990,7 +2990,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const UNI_BADGES = {
-    uasd: { text: 'UASD', bg: '#003366', fg: '#ffffff', domain: 'uasd.edu.do' },
+    uasd: { text: 'UASD', bg: '#003366', fg: '#ffffff', domain: 'uasd.edu.do', logoUrl: 'https://cdn.worldvectorlogo.com/logos/universidad-autonoma-de-santo-domingo.svg' },
     itla: { text: 'ITLA', bg: '#1d4ed8', fg: '#ffffff', domain: 'itla.edu.do' },
     utesa: { text: 'UTESA', bg: '#15803d', fg: '#ffffff', domain: 'utesa.edu' },
     om: { text: 'O&M', bg: '#b91c1c', fg: '#ffffff', domain: 'udoym.edu.do' },
@@ -3021,7 +3021,7 @@ document.addEventListener('DOMContentLoaded', () => {
   menu.style.cssText = 'display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:999;max-height:280px;overflow-y:auto;border-radius:0.75rem;border:1px solid var(--border-light, #cbd5e1);background:var(--bg-card, #ffffff);color:var(--text-primary, #111827);box-shadow:0 12px 28px rgba(0,0,0,0.18);padding:6px;';
 
   const renderBadge = (badge) => badge
-    ? `<img src="https://www.google.com/s2/favicons?domain=${badge.domain}&sz=128" alt="${badge.text}" width="24" height="24" style="width:24px;height:24px;border-radius:6px;object-fit:contain;flex-shrink:0;background:#fff;padding:1px;" onerror="this.style.display='none'" /><span style="display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;background:${badge.bg};color:${badge.fg};flex-shrink:0;">${badge.text}</span>`
+    ? `<img src="${badge.logoUrl || `https://www.google.com/s2/favicons?domain=${badge.domain}&sz=128`}" alt="${badge.text}" width="24" height="24" style="width:24px;height:24px;border-radius:6px;object-fit:contain;flex-shrink:0;background:#fff;padding:1px;" onerror="this.style.display='none'" /><span style="display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;background:${badge.bg};color:${badge.fg};flex-shrink:0;">${badge.text}</span>`
     : '';
 
   const updateTrigger = () => {
