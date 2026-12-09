@@ -7,7 +7,6 @@ const crypto = require('crypto');
 const { GoogleGenAI } = require('@google/genai');
 const cors = require('cors');
 const { DEFAULTS: DEFAULT_PRICE_CATALOG, buildCatalog, validate: validatePriceCatalog } = require('./public/pricing-config');
-const assistantConfig = require('./public/assistant-config');
 
 // Inicialización consolidada y robusta de Firebase Admin SDK
 const { admin, db } = require('./config/firebase');
@@ -81,7 +80,7 @@ FORMA DE TRABAJO:
 - En formAction usa IDs y valores exactos de la referencia de capacidades. Usa números para cantidades, booleanos para checkbox y strings exactos para selects/radios. No incluyas campos sin confirmar ni campos de precio manual.
 - Si faltan datos o la combinación no está disponible, deja formAction en null y explica qué dato falta.`;
 
-const CALCULATOR_REFERENCE = assistantConfig.describeCalculators();
+const CALCULATOR_REFERENCE = '';
 
 function fetchRealtimeJson(nodePath) {
     const databaseUrl = (process.env.FIREBASE_DATABASE_URL || 'https://servigaco-default-rtdb.firebaseio.com').replace(/\/+$/, '');
@@ -336,7 +335,7 @@ ${mensaje}
                     'Authorization': `Bearer ${process.env.GROQ_API_KEY}`
                 },
                 body: JSON.stringify({
-                    model: process.env.GROQ_MODEL || 'llama-3.1-8b-instant',
+                    model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
                     temperature: 0.2,
                     response_format: { type: 'json_object' },
                     messages: [
