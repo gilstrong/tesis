@@ -4,7 +4,7 @@ Sistema web operativo para **ServiGaco (Centro de Copiado S & C, SRL)** orientad
 
 ## Módulos principales
 
-- **Calculadora de Tesis (`public/index.html`, `public/script.js`)**: cálculo por rangos de páginas en B/N, color y satinado, tamaños Carta/Legal/Tabloide, empastado tapa dura o espiral, tarifa especial ITLA, estimador visual de lomo e integración con el analizador de PDF.
+- **Calculadora de Tesis (`public/index.html`, `public/script.js`)**: cálculo por rangos de páginas en B/N, color y satinado, tamaños Carta/Legal/Tabloide, empastado tapa dura, vinil o espiral, tarifa especial ITLA, **plantillas rápidas por Universidad / Facultad con logos** (UASD, ITLA, UTESA, O&M, UNPHU, PUCMM, UNAPEC), estimador visual de lomo e integración con el analizador de PDF.
 - **Servicios Generales (`public/calculadora_general.html`, `public/scriptgeneral.js`)**: impresiones generales, libros/booklets, servicios configurables, carrito de cotización persistente, guardado en Firebase Realtime Database y envío de cotización por WhatsApp.
 - **Facturación DGII y Reportes (`public/scriptgeneral.js`)**:
   - Secuencias atómicas de comprobantes `B01` (Crédito Fiscal), `B02` (Consumo), `B14` (Regímenes Especiales), `B15` (Gubernamental) y `B04` (Notas de Crédito).
@@ -14,7 +14,6 @@ Sistema web operativo para **ServiGaco (Centro de Copiado S & C, SRL)** orientad
 - **Motor PDF y Análisis (`controllers/pdfController.js`)**:
   - `POST /analizar-pdf`: inspección de cantidad de páginas y detección de páginas a color vs. B/N.
   - `POST /generar-pdf`: renderizado headless con Chromium/Puppeteer para cotizaciones y facturas fiscales con firma y sello embebidos.
-- **Asistente de Cotización (`POST /chat-ia`, `public/components.js`)**: respuestas locales para consultas básicas y cálculo asistido conectado al catálogo dinámico de precios (`public/pricing-config.js`).
 
 ## Estructura del proyecto
 
@@ -46,7 +45,6 @@ npm install
 
 ```env
 PORT=3000
-GEMINI_API_KEY=tu_clave_gemini
 FIREBASE_DATABASE_URL=https://servigaco-default-rtdb.firebaseio.com
 ```
 
