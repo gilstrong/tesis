@@ -237,42 +237,54 @@ app.post('/convertir-office-pdf', upload.single('archivo'), async (req, res) => 
         return res.status(400).json({ error: 'No se recibió ningún archivo.' });
     }
     const ext = path.extname(req.file.originalname || '').toLowerCase();
-    if (!['.doc', '.docx', '.ppt', '.pptx', '.odt', '.odp'].includes(ext)) {
-        return res.status(400).json({ error: 'Formato no soportado. Usa Word (.doc/.docx) o PowerPoint (.ppt/.pptx).' });
+    if (ext !== '.docx') {
+        return res.status(400).json({ error: 'En modo Node puro solo se soporta Word (.docx).' });
     }
 
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-office-'));
     const safeBase = path.basename(req.file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_') || 'documento';
-    const inputPath = path.join(tmpDir, `${safeBase}${ext}`);
-    const outputPath = path.join(tmpDir, `${safeBase}.pdf`);
-
+    let browser;
     try {
-        fs.writeFileSync(inputPath, req.file.buffer);
-        await new Promise((resolve, reject) => {
-            execFile(
-                'soffice',
-                ['--headless', '--norestore', '--convert-to', 'pdf', '--outdir', tmpDir, inputPath],
-                { timeout: 60000 },
-                (err, stdout, stderr) => {
-                    if (err) return reject(new Error(stderr || err.message));
-                    resolve();
-                }
-            );
+        const mammoth = require('mammoth');
+        const puppeteer = require('puppeteer');
+        const { value: bodyHtml } = await mammoth.convertToHtml({ buffer: req.file.buffer });
+
+        const fullHtml = `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<style>
+  @page { size: letter; margin: 2.54cm; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.45; color: #111; margin: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+  img { max-width: 100%; height: auto; }
+  h1, h2, h3 { color: #0f172a; margin-top: 14px; }
+</style>
+</head>
+<body>${bodyHtml}</body>
+</html>`;
+
+        browser = await puppeteer.launch({
+            headless: 'new',
+            executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
+        });
+        const page = await browser.newPage();
+        await page.setContent(fullHtml, { waitUntil: 'networkidle0' });
+        const pdfBuffer = await page.pdf({
+            format: 'Letter',
+            printBackground: true,
+            margin: { top: '2.54cm', right: '2.54cm', bottom: '2.54cm', left: '2.54cm' }
         });
 
-        if (!fs.existsSync(outputPath)) {
-            throw new Error('LibreOffice no generó el archivo PDF.');
-        }
-
-        const pdfBuffer = fs.readFileSync(outputPath);
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.pdf"`);
-        res.send(pdfBuffer);
+        res.send(Buffer.from(pdfBuffer));
     } catch (error) {
-        console.error('[Convertidor Office->PDF] Error:', error);
-        res.status(500).json({ error: 'No se pudo convertir el archivo. Verifica que LibreOffice esté instalado en el servidor.' });
+        console.error('[Convertidor Word->PDF] Error:', error);
+        res.status(500).json({ error: 'No se pudo convertir el archivo .docx a PDF.' });
     } finally {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
+        if (browser) await browser.close().catch(() => {});
     }
 });
 
