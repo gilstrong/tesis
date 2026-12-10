@@ -2536,25 +2536,45 @@ class ServigacoConverterModal extends HTMLElement {
       const file = pdfFile.files?.[0];
       if (!file) { pdfStatus.textContent = 'Selecciona un archivo PDF.'; return; }
       btnPdf.disabled = true;
-      pdfStatus.textContent = 'Renderizando páginas en alta calidad...';
+      pdfStatus.textContent = 'Cargando motor PDF en tu navegador...';
       results.innerHTML = '';
-      const fd = new FormData();
-      fd.append('pdf', file);
-      fd.append('formato', this.querySelector('#sg-conv-img-fmt').value);
-      fd.append('escala', this.querySelector('#sg-conv-img-scale').value);
+      const fmt = this.querySelector('#sg-conv-img-fmt').value;
+      const scale = Number(this.querySelector('#sg-conv-img-scale').value) || 2;
       try {
-        const res = await fetch('/convertir-pdf-imagenes', { method: 'POST', body: fd });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Error al convertir PDF');
-        pdfStatus.textContent = `Listo: ${data.renderedPages} página(s).`;
-        data.pages.forEach((p) => {
+        if (!window.pdfjsLib) {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+            s.onload = resolve;
+            s.onerror = () => reject(new Error('No se pudo cargar pdf.js'));
+            document.head.appendChild(s);
+          });
+        }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const total = Math.min(pdf.numPages, 30);
+        pdfStatus.textContent = `Renderizando ${total} página(s)...`;
+        const mime = fmt === 'jpeg' ? 'image/jpeg' : 'image/png';
+        const ext = fmt === 'jpeg' ? 'jpg' : 'png';
+
+        for (let i = 1; i <= total; i++) {
+          const page = await pdf.getPage(i);
+          const vp = page.getViewport({ scale });
+          const canvas = document.createElement('canvas');
+          canvas.width = vp.width;
+          canvas.height = vp.height;
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+          const dataUrl = canvas.toDataURL(mime, 0.92);
+          const filename = `pagina_${i}.${ext}`;
           const card = document.createElement('div');
           card.style.cssText = 'padding:8px;border-radius:10px;border:1px solid var(--border-light,#cbd5e1);display:flex;flex-direction:column;gap:6px;';
-          card.innerHTML = `<img src="${p.dataUrl}" alt="Página ${p.page}" style="width:100%;border-radius:6px;" /><a href="${p.dataUrl}" download="${p.filename}" style="text-align:center;padding:6px;border-radius:6px;background:#059669;color:#fff;font-size:0.75rem;font-weight:600;text-decoration:none;">Descargar ${p.filename}</a>`;
+          card.innerHTML = `<img src="${dataUrl}" alt="Página ${i}" style="width:100%;border-radius:6px;" /><a href="${dataUrl}" download="${filename}" style="text-align:center;padding:6px;border-radius:6px;background:#059669;color:#fff;font-size:0.75rem;font-weight:600;text-decoration:none;">Descargar ${filename}</a>`;
           results.appendChild(card);
-        });
+        }
+        pdfStatus.textContent = `Listo: ${total} página(s) generadas.`;
       } catch (err) {
-        pdfStatus.textContent = err.message;
+        pdfStatus.textContent = err.message || 'Error al convertir PDF.';
       } finally {
         btnPdf.disabled = false;
       }

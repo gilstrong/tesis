@@ -242,10 +242,9 @@ app.post('/convertir-office-pdf', upload.single('archivo'), async (req, res) => 
     }
 
     const safeBase = path.basename(req.file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_') || 'documento';
-    let browser;
+    let page;
     try {
         const mammoth = require('mammoth');
-        const puppeteer = require('puppeteer');
         const { value: bodyHtml } = await mammoth.convertToHtml({ buffer: req.file.buffer });
 
         const fullHtml = `<!DOCTYPE html>
@@ -264,13 +263,9 @@ app.post('/convertir-office-pdf', upload.single('archivo'), async (req, res) => 
 <body>${bodyHtml}</body>
 </html>`;
 
-        browser = await puppeteer.launch({
-            headless: 'new',
-            executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
-        });
-        const page = await browser.newPage();
-        await page.setContent(fullHtml, { waitUntil: 'networkidle0' });
+        const browser = await pdfController.initBrowser();
+        page = await browser.newPage();
+        await page.setContent(fullHtml, { waitUntil: 'domcontentloaded' });
         const pdfBuffer = await page.pdf({
             format: 'Letter',
             printBackground: true,
@@ -284,7 +279,7 @@ app.post('/convertir-office-pdf', upload.single('archivo'), async (req, res) => 
         console.error('[Convertidor Word->PDF] Error:', error);
         res.status(500).json({ error: 'No se pudo convertir el archivo .docx a PDF.' });
     } finally {
-        if (browser) await browser.close().catch(() => {});
+        if (page) await page.close().catch(() => {});
     }
 });
 

@@ -723,3 +723,5 @@ module.exports = {
     closeBrowser,
     normalizarDatosFacturaPDF
 };
+
+exports.initBrowser = initBrowser;
