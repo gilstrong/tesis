@@ -2,6 +2,9 @@ require('dotenv').config();
 const express = require('express');
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { execFile } = require('child_process');
 const https = require('https');
 const crypto = require('crypto');
 const { GoogleGenAI } = require('@google/genai');
@@ -224,6 +227,122 @@ app.post(
     '/generar-pdf',
     pdfController.generarPDF
 );
+
+// ------------------------
+// CONVERTIDOR OFFICE -> PDF Y PDF -> IMAGENES
+// ------------------------
+
+app.post('/convertir-office-pdf', upload.single('archivo'), async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ error: 'No se recibió ningún archivo.' });
+    }
+    const ext = path.extname(req.file.originalname || '').toLowerCase();
+    if (!['.doc', '.docx', '.ppt', '.pptx', '.odt', '.odp'].includes(ext)) {
+        return res.status(400).json({ error: 'Formato no soportado. Usa Word (.doc/.docx) o PowerPoint (.ppt/.pptx).' });
+    }
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-office-'));
+    const safeBase = path.basename(req.file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_') || 'documento';
+    const inputPath = path.join(tmpDir, `${safeBase}${ext}`);
+    const outputPath = path.join(tmpDir, `${safeBase}.pdf`);
+
+    try {
+        fs.writeFileSync(inputPath, req.file.buffer);
+        await new Promise((resolve, reject) => {
+            execFile(
+                'soffice',
+                ['--headless', '--norestore', '--convert-to', 'pdf', '--outdir', tmpDir, inputPath],
+                { timeout: 60000 },
+                (err, stdout, stderr) => {
+                    if (err) return reject(new Error(stderr || err.message));
+                    resolve();
+                }
+            );
+        });
+
+        if (!fs.existsSync(outputPath)) {
+            throw new Error('LibreOffice no generó el archivo PDF.');
+        }
+
+        const pdfBuffer = fs.readFileSync(outputPath);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.pdf"`);
+        res.send(pdfBuffer);
+    } catch (error) {
+        console.error('[Convertidor Office->PDF] Error:', error);
+        res.status(500).json({ error: 'No se pudo convertir el archivo. Verifica que LibreOffice esté instalado en el servidor.' });
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+});
+
+app.post('/convertir-pdf-imagenes', upload.single('pdf'), async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ error: 'No se recibió ningún archivo PDF.' });
+    }
+    const format = req.body?.formato === 'jpeg' ? 'jpeg' : 'png';
+    const scale = Math.min(3, Math.max(1, Number(req.body?.escala) || 2));
+
+    let browser;
+    try {
+        const puppeteer = require('puppeteer');
+        browser = await puppeteer.launch({
+            headless: 'new',
+            executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
+        });
+        const page = await browser.newPage();
+        await page.setViewport({ width: 1200, height: 1600, deviceScaleFactor: scale });
+
+        const pdfBase64 = req.file.buffer.toString('base64');
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"><\/script></head><body style="margin:0;background:#fff;"><canvas id="c"></canvas><script>
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          window.renderPdfPage = async (b64, pageNum) => {
+            const raw = atob(b64);
+            const arr = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+            const pdf = await pdfjsLib.getDocument({ data: arr }).promise;
+            if (pageNum === 1) window._totalPages = pdf.numPages;
+            const p = await pdf.getPage(pageNum);
+            const vp = p.getViewport({ scale: ${scale} });
+            const canvas = document.getElementById('c');
+            canvas.width = vp.width;
+            canvas.height = vp.height;
+            await p.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+            return { total: pdf.numPages, width: vp.width, height: vp.height };
+          };
+        <\/script></body></html>`;
+
+        await page.setContent(html, { waitUntil: 'networkidle0' });
+        const firstInfo = await page.evaluate((b64) => window.renderPdfPage(b64, 1), pdfBase64);
+        const total = Math.min(firstInfo.total, 30);
+        const pages = [];
+
+        for (let i = 1; i <= total; i++) {
+            if (i > 1) {
+                await page.evaluate((b64, num) => window.renderPdfPage(b64, num), pdfBase64, i);
+            }
+            const canvasEl = await page.$('#c');
+            const imgBuffer = await canvasEl.screenshot({
+                type: format,
+                ...(format === 'jpeg' ? { quality: 92 } : {})
+            });
+            const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+            pages.push({
+                page: i,
+                filename: `pagina_${i}.${format === 'jpeg' ? 'jpg' : 'png'}`,
+                dataUrl: `data:${mime};base64,${imgBuffer.toString('base64')}`
+            });
+        }
+
+        res.json({ totalPages: firstInfo.total, renderedPages: pages.length, pages });
+    } catch (error) {
+        console.error('[Convertidor PDF->Img] Error:', error);
+        res.status(500).json({ error: 'No se pudo convertir el PDF a imágenes.' });
+    } finally {
+        if (browser) await browser.close().catch(() => {});
+    }
+});
 
 // ------------------------
 // CHAT IA

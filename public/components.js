@@ -30,6 +30,9 @@ class ServiGacoNav extends HTMLElement {
                 <i class="ti ti-settings text-lg" aria-hidden="true"></i>
               </button>
 
+              <button id="open-converter-btn" type="button" title="Convertir Word/PPT a PDF o PDF a Imágenes" aria-label="Convertidor de documentos" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none rounded-lg text-sm p-2.5 mr-1 transition-all">
+                <i class="ti ti-transform text-xl" aria-hidden="true"></i>
+              </button>
               <button id="theme-toggle" type="button" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 rounded-lg text-sm p-2.5 mr-2 transition-all duration-300">
                 <i id="theme-toggle-dark-icon" class="ti ti-moon text-xl hidden" aria-hidden="true"></i>
                 <i id="theme-toggle-light-icon" class="ti ti-sun text-xl hidden" aria-hidden="true"></i>
@@ -198,6 +201,13 @@ class ServiGacoNav extends HTMLElement {
     }
 
     // 2. Lógica Dark Mode
+    const openConverterBtn = this.querySelector('#open-converter-btn');
+    if (openConverterBtn) {
+      openConverterBtn.addEventListener('click', () => {
+        document.querySelector('servigaco-converter-modal')?.open();
+      });
+    }
+
     const themeToggleBtn = this.querySelector('#theme-toggle');
     const darkIcon = this.querySelector('#theme-toggle-dark-icon');
     const lightIcon = this.querySelector('#theme-toggle-light-icon');
@@ -2436,3 +2446,128 @@ if (document.readyState === 'loading') {
 
     window.ServigacoPdfProgress = ServigacoPdfProgress;
 })();
+
+class ServigacoConverterModal extends HTMLElement {
+  connectedCallback() {
+    this.innerHTML = `
+      <div id="sg-converter-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.6);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+        <div role="dialog" aria-modal="true" aria-label="Convertidor de Documentos" style="width:100%;max-width:780px;max-height:90vh;overflow-y:auto;border-radius:1rem;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-light,#cbd5e1);box-shadow:0 20px 50px rgba(0,0,0,0.25);padding:24px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+            <h2 style="margin:0;font-size:1.25rem;font-weight:800;">Convertidor de Documentos</h2>
+            <button id="sg-conv-close" type="button" aria-label="Cerrar" style="border:none;background:transparent;font-size:1.4rem;cursor:pointer;color:inherit;padding:4px 8px;">&times;</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+            <div style="padding:16px;border-radius:12px;border:1px solid var(--border-light,#cbd5e1);">
+              <h3 style="margin:0 0 6px;font-size:1rem;font-weight:700;">Word / PowerPoint → PDF</h3>
+              <p style="margin:0 0 12px;font-size:0.8rem;opacity:0.75;">Conserva márgenes y diseño (.doc, .docx, .ppt, .pptx).</p>
+              <input id="sg-conv-office-files" type="file" multiple accept=".doc,.docx,.ppt,.pptx,.odt,.odp" style="display:block;width:100%;font-size:0.85rem;margin-bottom:12px;" />
+              <button id="sg-conv-office-btn" type="button" style="width:100%;padding:10px 14px;border-radius:10px;border:none;background:#4f46e5;color:#fff;font-weight:600;cursor:pointer;">Convertir a PDF</button>
+              <div id="sg-conv-office-status" style="margin-top:8px;font-size:0.8rem;"></div>
+            </div>
+            <div style="padding:16px;border-radius:12px;border:1px solid var(--border-light,#cbd5e1);">
+              <h3 style="margin:0 0 6px;font-size:1rem;font-weight:700;">PDF → Imágenes (HD)</h3>
+              <p style="margin:0 0 12px;font-size:0.8rem;opacity:0.75;">Exporta cada página en PNG o JPG (hasta 30 págs).</p>
+              <input id="sg-conv-pdf-file" type="file" accept=".pdf,application/pdf" style="display:block;width:100%;font-size:0.85rem;margin-bottom:10px;" />
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+                <select id="sg-conv-img-fmt" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border-light,#cbd5e1);background:transparent;color:inherit;font-size:0.85rem;">
+                  <option value="png">PNG (Sin pérdida)</option>
+                  <option value="jpeg">JPG (Liviano)</option>
+                </select>
+                <select id="sg-conv-img-scale" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border-light,#cbd5e1);background:transparent;color:inherit;font-size:0.85rem;">
+                  <option value="2">Alta (2x)</option>
+                  <option value="3">Máxima (3x)</option>
+                  <option value="1">Estándar (1x)</option>
+                </select>
+              </div>
+              <button id="sg-conv-pdf-btn" type="button" style="width:100%;padding:10px 14px;border-radius:10px;border:none;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Convertir a Imágenes</button>
+              <div id="sg-conv-pdf-status" style="margin-top:8px;font-size:0.8rem;"></div>
+            </div>
+          </div>
+          <div id="sg-conv-results" style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;"></div>
+        </div>
+      </div>
+    `;
+
+    const overlay = this.querySelector('#sg-converter-overlay');
+    this.querySelector('#sg-conv-close').onclick = () => this.close();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) this.close(); });
+
+    const btnOffice = this.querySelector('#sg-conv-office-btn');
+    const officeFiles = this.querySelector('#sg-conv-office-files');
+    const officeStatus = this.querySelector('#sg-conv-office-status');
+
+    btnOffice.onclick = async () => {
+      const files = Array.from(officeFiles.files || []);
+      if (!files.length) { officeStatus.textContent = 'Selecciona al menos un archivo.'; return; }
+      btnOffice.disabled = true;
+      officeStatus.textContent = `Convirtiendo ${files.length} archivo(s)...`;
+      let ok = 0;
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('archivo', file);
+        try {
+          const res = await fetch('/convertir-office-pdf', { method: 'POST', body: fd });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || 'Error al convertir');
+          }
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = file.name.replace(/\.[^.]+$/, '') + '.pdf';
+          a.click();
+          URL.revokeObjectURL(url);
+          ok++;
+        } catch (err) {
+          officeStatus.textContent = `Error con ${file.name}: ${err.message}`;
+        }
+      }
+      if (ok > 0) officeStatus.textContent = `Listo: ${ok} de ${files.length} convertidos a PDF.`;
+      btnOffice.disabled = false;
+    };
+
+    const btnPdf = this.querySelector('#sg-conv-pdf-btn');
+    const pdfFile = this.querySelector('#sg-conv-pdf-file');
+    const pdfStatus = this.querySelector('#sg-conv-pdf-status');
+    const results = this.querySelector('#sg-conv-results');
+
+    btnPdf.onclick = async () => {
+      const file = pdfFile.files?.[0];
+      if (!file) { pdfStatus.textContent = 'Selecciona un archivo PDF.'; return; }
+      btnPdf.disabled = true;
+      pdfStatus.textContent = 'Renderizando páginas en alta calidad...';
+      results.innerHTML = '';
+      const fd = new FormData();
+      fd.append('pdf', file);
+      fd.append('formato', this.querySelector('#sg-conv-img-fmt').value);
+      fd.append('escala', this.querySelector('#sg-conv-img-scale').value);
+      try {
+        const res = await fetch('/convertir-pdf-imagenes', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al convertir PDF');
+        pdfStatus.textContent = `Listo: ${data.renderedPages} página(s).`;
+        data.pages.forEach((p) => {
+          const card = document.createElement('div');
+          card.style.cssText = 'padding:8px;border-radius:10px;border:1px solid var(--border-light,#cbd5e1);display:flex;flex-direction:column;gap:6px;';
+          card.innerHTML = `<img src="${p.dataUrl}" alt="Página ${p.page}" style="width:100%;border-radius:6px;" /><a href="${p.dataUrl}" download="${p.filename}" style="text-align:center;padding:6px;border-radius:6px;background:#059669;color:#fff;font-size:0.75rem;font-weight:600;text-decoration:none;">Descargar ${p.filename}</a>`;
+          results.appendChild(card);
+        });
+      } catch (err) {
+        pdfStatus.textContent = err.message;
+      } finally {
+        btnPdf.disabled = false;
+      }
+    };
+  }
+  open() {
+    const overlay = this.querySelector('#sg-converter-overlay');
+    if (overlay) overlay.style.display = 'flex';
+  }
+  close() {
+    const overlay = this.querySelector('#sg-converter-overlay');
+    if (overlay) overlay.style.display = 'none';
+  }
+}
+customElements.define('servigaco-converter-modal', ServigacoConverterModal);
+document.body.insertAdjacentHTML('beforeend', '<servigaco-converter-modal></servigaco-converter-modal>');
