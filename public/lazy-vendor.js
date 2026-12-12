@@ -3,6 +3,7 @@
   const pdfJsUrl = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
   const pdfWorkerUrl = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const xlsxUrl = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  const mammothUrl = '/vendor/mammoth.browser.min.js';
 
   function loadScript(src, isLoaded) {
     if (isLoaded()) return Promise.resolve();
@@ -33,5 +34,10 @@
   window.ensureXlsx = () => loadScript(xlsxUrl, () => Boolean(window.XLSX)).then(() => {
     if (!window.XLSX) throw new Error('SheetJS no quedó disponible después de cargarlo');
     return window.XLSX;
+  });
+
+  window.ensureMammoth = () => loadScript(mammothUrl, () => Boolean(window.mammoth)).then(() => {
+    if (!window.mammoth) throw new Error('Mammoth no quedó disponible después de cargarlo');
+    return window.mammoth;
   });
 })();

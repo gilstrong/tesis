@@ -30,7 +30,7 @@ class ServiGacoNav extends HTMLElement {
                 <i class="ti ti-settings text-lg" aria-hidden="true"></i>
               </button>
 
-              <button id="open-converter-btn" type="button" title="Convertir Word/PPT a PDF o PDF a Imágenes" aria-label="Convertidor de documentos" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none rounded-lg text-sm p-2.5 mr-1 transition-all">
+              <button id="open-converter-btn" type="button" title="Convertir Word a PDF o PDF a Imágenes" aria-label="Convertidor de documentos" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none rounded-lg text-sm p-2.5 mr-1 transition-all">
                 <i class="ti ti-transform text-xl" aria-hidden="true"></i>
               </button>
               <button id="theme-toggle" type="button" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 rounded-lg text-sm p-2.5 mr-2 transition-all duration-300">
@@ -2458,15 +2458,15 @@ class ServigacoConverterModal extends HTMLElement {
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
             <div style="padding:16px;border-radius:12px;border:1px solid var(--border-light,#cbd5e1);">
-              <h3 style="margin:0 0 6px;font-size:1rem;font-weight:700;">Word / PowerPoint → PDF</h3>
-              <p style="margin:0 0 12px;font-size:0.8rem;opacity:0.75;">Conserva márgenes y diseño (.doc, .docx, .ppt, .pptx).</p>
-              <input id="sg-conv-office-files" type="file" multiple accept=".doc,.docx,.ppt,.pptx,.odt,.odp" style="display:block;width:100%;font-size:0.85rem;margin-bottom:12px;" />
-              <button id="sg-conv-office-btn" type="button" style="width:100%;padding:10px 14px;border-radius:10px;border:none;background:#4f46e5;color:#fff;font-weight:600;cursor:pointer;">Convertir a PDF</button>
+              <h3 style="margin:0 0 6px;font-size:1rem;font-weight:700;">Word → PDF</h3>
+              <p style="margin:0 0 12px;font-size:0.8rem;opacity:0.75;">Prepara DOCX para imprimir. Hasta 10 archivos y 50 MB en total; la maquetación compleja puede variar.</p>
+              <input id="sg-conv-office-files" type="file" multiple accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:block;width:100%;font-size:0.85rem;margin-bottom:12px;" />
+              <button id="sg-conv-office-btn" type="button" style="width:100%;padding:10px 14px;border-radius:10px;border:none;background:#4f46e5;color:#fff;font-weight:600;cursor:pointer;">Preparar vista para PDF</button>
               <div id="sg-conv-office-status" style="margin-top:8px;font-size:0.8rem;"></div>
             </div>
             <div style="padding:16px;border-radius:12px;border:1px solid var(--border-light,#cbd5e1);">
-              <h3 style="margin:0 0 6px;font-size:1rem;font-weight:700;">PDF → Imágenes (HD)</h3>
-              <p style="margin:0 0 12px;font-size:0.8rem;opacity:0.75;">Exporta cada página en PNG o JPG (hasta 30 págs).</p>
+              <h3 style="margin:0 0 6px;font-size:1rem;font-weight:700;">PDF → Imágenes</h3>
+              <p style="margin:0 0 12px;font-size:0.8rem;opacity:0.75;">Genera una imagen descargable por página, sin límite de páginas (PDF hasta 50 MB).</p>
               <input id="sg-conv-pdf-file" type="file" accept=".pdf,application/pdf" style="display:block;width:100%;font-size:0.85rem;margin-bottom:10px;" />
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
                 <select id="sg-conv-img-fmt" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border-light,#cbd5e1);background:transparent;color:inherit;font-size:0.85rem;">
@@ -2479,7 +2479,7 @@ class ServigacoConverterModal extends HTMLElement {
                   <option value="1">Estándar (1x)</option>
                 </select>
               </div>
-              <button id="sg-conv-pdf-btn" type="button" style="width:100%;padding:10px 14px;border-radius:10px;border:none;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Convertir a Imágenes</button>
+              <button id="sg-conv-pdf-btn" type="button" style="width:100%;padding:10px 14px;border-radius:10px;border:none;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Convertir todas las páginas</button>
               <div id="sg-conv-pdf-status" style="margin-top:8px;font-size:0.8rem;"></div>
             </div>
           </div>
@@ -2489,104 +2489,301 @@ class ServigacoConverterModal extends HTMLElement {
     `;
 
     const overlay = this.querySelector('#sg-converter-overlay');
-    this.querySelector('#sg-conv-close').onclick = () => this.close();
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) this.close(); });
-
+    const dialog = overlay.querySelector('[role="dialog"]');
+    const closeButton = this.querySelector('#sg-conv-close');
     const btnOffice = this.querySelector('#sg-conv-office-btn');
     const officeFiles = this.querySelector('#sg-conv-office-files');
     const officeStatus = this.querySelector('#sg-conv-office-status');
-
-    btnOffice.onclick = async () => {
-      const files = Array.from(officeFiles.files || []);
-      if (!files.length) { officeStatus.textContent = 'Selecciona al menos un archivo.'; return; }
-      btnOffice.disabled = true;
-      officeStatus.textContent = `Convirtiendo ${files.length} archivo(s)...`;
-      let ok = 0;
-      for (const file of files) {
-        const fd = new FormData();
-        fd.append('archivo', file);
-        try {
-          const res = await fetch('/convertir-office-pdf', { method: 'POST', body: fd });
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || 'Error al convertir');
-          }
-          const blob = await res.blob();
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = file.name.replace(/\.[^.]+$/, '') + '.pdf';
-          a.click();
-          URL.revokeObjectURL(url);
-          ok++;
-        } catch (err) {
-          officeStatus.textContent = `Error con ${file.name}: ${err.message}`;
-        }
-      }
-      if (ok > 0) officeStatus.textContent = `Listo: ${ok} de ${files.length} convertidos a PDF.`;
-      btnOffice.disabled = false;
-    };
-
     const btnPdf = this.querySelector('#sg-conv-pdf-btn');
     const pdfFile = this.querySelector('#sg-conv-pdf-file');
     const pdfStatus = this.querySelector('#sg-conv-pdf-status');
     const results = this.querySelector('#sg-conv-results');
+    let isProcessing = false;
+    this._imageObjectUrls = new Set();
+
+    const setStatus = (element, message, state = 'info') => {
+      element.textContent = message;
+      element.dataset.state = state;
+      element.setAttribute('role', state === 'error' ? 'alert' : 'status');
+      element.setAttribute('aria-live', state === 'error' ? 'assertive' : 'polite');
+    };
+    const setProcessing = (processing) => {
+      isProcessing = processing;
+      btnOffice.disabled = processing;
+      btnPdf.disabled = processing;
+      btnOffice.setAttribute('aria-busy', String(processing));
+      btnPdf.setAttribute('aria-busy', String(processing));
+    };
+
+    const localNote = document.createElement('p');
+    localNote.textContent = 'Los archivos se procesan en este navegador; no se envían al servidor. En Word, revisa la vista previa y elige «Guardar como PDF» desde Imprimir.';
+    localNote.style.cssText = 'margin:0 0 16px;padding:10px 12px;border-radius:8px;background:var(--bg-subtle,#f1f5f9);font-size:0.875rem;line-height:1.45;';
+    dialog.firstElementChild.insertAdjacentElement('afterend', localNote);
+    [officeFiles, pdfFile].forEach(input => input.setAttribute('aria-describedby', input === officeFiles ? 'sg-conv-office-status' : 'sg-conv-pdf-status'));
+    [officeStatus, pdfStatus].forEach(status => {
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
+      status.setAttribute('aria-atomic', 'true');
+      status.style.cssText = 'min-height:1.4em;margin-top:10px;font-size:0.875rem;line-height:1.45;overflow-wrap:anywhere;';
+    });
+
+    const progress = document.createElement('progress');
+    progress.max = 1;
+    progress.value = 0;
+    progress.hidden = true;
+    progress.setAttribute('aria-label', 'Progreso de conversión de páginas');
+    progress.style.cssText = 'display:block;width:100%;height:8px;margin-top:10px;accent-color:#059669;';
+    pdfStatus.insertAdjacentElement('afterend', progress);
+
+    const clearButton = document.createElement('button');
+    clearButton.type = 'button';
+    clearButton.textContent = 'Limpiar resultados';
+    clearButton.hidden = true;
+    clearButton.style.cssText = 'margin-top:16px;padding:7px 10px;border:1px solid var(--border-light,#cbd5e1);border-radius:8px;background:transparent;color:inherit;font-size:0.875rem;cursor:pointer;';
+    results.insertAdjacentElement('beforebegin', clearButton);
+    this.clearResults = () => {
+      this._imageObjectUrls.forEach(url => URL.revokeObjectURL(url));
+      this._imageObjectUrls.clear();
+      results.replaceChildren();
+      clearButton.hidden = true;
+    };
+    clearButton.addEventListener('click', () => {
+      this.clearResults();
+      setStatus(officeStatus, '');
+      setStatus(pdfStatus, '');
+      progress.hidden = true;
+    });
+
+    dialog.setAttribute('aria-labelledby', 'sg-conv-dialog-title');
+    const title = dialog.querySelector('h2');
+    title.id = 'sg-conv-dialog-title';
+    const previousDescription = dialog.querySelector('p');
+    previousDescription.id = 'sg-conv-dialog-description';
+    dialog.setAttribute('aria-describedby', 'sg-conv-dialog-description');
+    this._onDialogKeydown = event => {
+      if (overlay.style.display !== 'flex') return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.close();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]'));
+      if (!focusable.length) return;
+      if (event.shiftKey && document.activeElement === focusable[0]) {
+        event.preventDefault();
+        focusable[focusable.length - 1].focus();
+      } else if (!event.shiftKey && document.activeElement === focusable[focusable.length - 1]) {
+        event.preventDefault();
+        focusable[0].focus();
+      }
+    };
+    this.addEventListener('keydown', this._onDialogKeydown);
+
+    closeButton.onclick = () => this.close();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) this.close(); });
+
+    btnOffice.onclick = async () => {
+      if (isProcessing) return;
+      const files = Array.from(officeFiles.files || []);
+      if (!files.length) { setStatus(officeStatus, 'Selecciona al menos un archivo.'); return; }
+      const invalidFile = files.find(file => !/\.docx$/i.test(file.name));
+      if (invalidFile) {
+        setStatus(officeStatus, `Archivo no compatible: ${invalidFile.name}. Selecciona solo documentos .docx.`, 'error');
+        return;
+      }
+      if (files.length > 10) {
+        setStatus(officeStatus, 'Selecciona 10 archivos DOCX o menos.', 'error');
+        return;
+      }
+      if (files.reduce((total, file) => total + file.size, 0) > 50 * 1024 * 1024) {
+        setStatus(officeStatus, 'Los archivos seleccionados superan 50 MB en total.', 'error');
+        return;
+      }
+
+      this.clearResults();
+      progress.hidden = true;
+      setProcessing(true);
+      setStatus(officeStatus, 'Cargando el conversor local...');
+      let prepared = 0;
+      const failures = [];
+      try {
+        const mammoth = await window.ensureMammoth();
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          setStatus(officeStatus, `Preparando ${i + 1} de ${files.length}: ${file.name}`);
+          try {
+            const { value: bodyHtml } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+            if (!bodyHtml.trim()) throw new Error('El documento no contiene contenido compatible.');
+
+            const card = document.createElement('article');
+            card.className = 'sg-conv-document-card';
+            card.style.cssText = 'min-width:0;padding:10px;border:1px solid var(--border-light,#cbd5e1);border-radius:10px;';
+            const name = document.createElement('p');
+            name.textContent = file.name;
+            name.style.cssText = 'margin:8px 0;overflow-wrap:anywhere;font-size:0.875rem;font-weight:600;';
+            const frame = document.createElement('iframe');
+            frame.title = `Vista imprimible de ${file.name}`;
+            frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
+            frame.style.cssText = 'display:block;width:100%;height:300px;margin:10px 0;border:1px solid var(--border-light,#cbd5e1);border-radius:6px;background:#fff;';
+            const printButton = document.createElement('button');
+            printButton.type = 'button';
+            printButton.textContent = 'Imprimir / Guardar PDF';
+            printButton.disabled = true;
+            printButton.style.cssText = 'width:100%;padding:9px 12px;border:0;border-radius:8px;background:#4338ca;color:#fff;font-size:0.9375rem;font-weight:600;cursor:pointer;';
+            frame.addEventListener('load', () => { printButton.disabled = false; }, { once: true });
+            frame.srcdoc = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+              @page{size:Letter;margin:25.4mm}
+              *{box-sizing:border-box}
+              body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.5;color:#111;margin:0}
+              img{max-width:100%;height:auto}
+              table{width:100%;border-collapse:collapse;margin:12px 0}
+              th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}
+              h1,h2,h3{color:#0f172a;break-after:avoid}
+              p,li{orphans:3;widows:3}
+              tr,img{break-inside:avoid}
+            </style></head><body>${bodyHtml}</body></html>`;
+            printButton.addEventListener('click', () => {
+              const frameWindow = frame.contentWindow;
+              if (!frameWindow) {
+                setStatus(officeStatus, `No se pudo abrir la vista de ${file.name}.`, 'error');
+                return;
+              }
+              frameWindow.focus();
+              frameWindow.print();
+            });
+            card.append(name, frame, printButton);
+            results.appendChild(card);
+            prepared++;
+            clearButton.hidden = false;
+          } catch (error) {
+            console.error(`Error localizando el DOCX ${file.name}:`, error);
+            failures.push(`${file.name}: no es un DOCX válido o no pudo leerse.`);
+          }
+        }
+
+        const summary = failures.length
+          ? `Preparados: ${prepared} de ${files.length}. Errores: ${failures.join('; ')}`
+          : `${prepared} documento(s) listo(s). Usa «Imprimir / Guardar PDF» en cada vista.`;
+        setStatus(officeStatus, summary, failures.length ? 'error' : 'success');
+      } catch (error) {
+        console.error('No se pudo cargar Mammoth en el navegador:', error);
+        setStatus(officeStatus, 'No se pudo cargar el conversor local. Revisa tu conexión e inténtalo otra vez.', 'error');
+      } finally {
+        setProcessing(false);
+      }
+    };
 
     btnPdf.onclick = async () => {
+      if (isProcessing) return;
       const file = pdfFile.files?.[0];
-      if (!file) { pdfStatus.textContent = 'Selecciona un archivo PDF.'; return; }
-      btnPdf.disabled = true;
-      pdfStatus.textContent = 'Cargando motor PDF en tu navegador...';
-      results.innerHTML = '';
+      if (!file) { setStatus(pdfStatus, 'Selecciona un archivo PDF.'); return; }
+      if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+        setStatus(pdfStatus, 'Selecciona un archivo válido con extensión .pdf.', 'error');
+        return;
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        setStatus(pdfStatus, 'El PDF supera el límite permitido de 50 MB.', 'error');
+        return;
+      }
+
+      this.clearResults();
+      setProcessing(true);
+      progress.hidden = true;
+      progress.value = 0;
+      setStatus(pdfStatus, 'Cargando el motor PDF en este navegador...');
       const fmt = this.querySelector('#sg-conv-img-fmt').value;
       const scale = Number(this.querySelector('#sg-conv-img-scale').value) || 2;
+      let loadingTask = null;
+      let pdf = null;
+      let currentPage = 0;
       try {
-        if (!window.pdfjsLib) {
-          await new Promise((resolve, reject) => {
-            const s = document.createElement('script');
-            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-            s.onload = resolve;
-            s.onerror = () => reject(new Error('No se pudo cargar pdf.js'));
-            document.head.appendChild(s);
-          });
-        }
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        const total = Math.min(pdf.numPages, 30);
-        pdfStatus.textContent = `Renderizando ${total} página(s)...`;
+        const pdfjs = await window.ensurePdfJs();
+        loadingTask = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+        pdf = await loadingTask.promise;
+        const total = pdf.numPages;
+        progress.max = total;
+        progress.value = 0;
+        progress.hidden = false;
         const mime = fmt === 'jpeg' ? 'image/jpeg' : 'image/png';
         const ext = fmt === 'jpeg' ? 'jpg' : 'png';
+        const baseName = file.name.replace(/\.pdf$/i, '').slice(0, 100).trim() || 'documento';
 
-        for (let i = 1; i <= total; i++) {
-          const page = await pdf.getPage(i);
-          const vp = page.getViewport({ scale });
+        for (currentPage = 1; currentPage <= total; currentPage++) {
+          setStatus(pdfStatus, `Convirtiendo página ${currentPage} de ${total}...`);
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          const pdfPage = await pdf.getPage(currentPage);
           const canvas = document.createElement('canvas');
-          canvas.width = vp.width;
-          canvas.height = vp.height;
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-          const dataUrl = canvas.toDataURL(mime, 0.92);
-          const filename = `pagina_${i}.${ext}`;
-          const card = document.createElement('div');
-          card.style.cssText = 'padding:8px;border-radius:10px;border:1px solid var(--border-light,#cbd5e1);display:flex;flex-direction:column;gap:6px;';
-          card.innerHTML = `<img src="${dataUrl}" alt="Página ${i}" style="width:100%;border-radius:6px;" /><a href="${dataUrl}" download="${filename}" style="text-align:center;padding:6px;border-radius:6px;background:#059669;color:#fff;font-size:0.75rem;font-weight:600;text-decoration:none;">Descargar ${filename}</a>`;
-          results.appendChild(card);
+          try {
+            const viewport = pdfPage.getViewport({ scale });
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const context = canvas.getContext('2d', { alpha: false });
+            if (!context) throw new Error('No se pudo preparar el lienzo de imagen.');
+            await pdfPage.render({ canvasContext: context, viewport }).promise;
+            const imageBlob = await new Promise((resolve, reject) => {
+              canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('No se pudo crear la imagen.')), mime, 0.92);
+            });
+            const imageUrl = URL.createObjectURL(imageBlob);
+            this._imageObjectUrls.add(imageUrl);
+            const filename = `${baseName}_pagina_${currentPage}.${ext}`;
+            const card = document.createElement('article');
+            card.className = 'sg-conv-image-card';
+            card.style.cssText = 'min-width:0;padding:10px;border:1px solid var(--border-light,#cbd5e1);border-radius:10px;';
+            const image = document.createElement('img');
+            image.src = imageUrl;
+            image.alt = `Vista previa de la página ${currentPage}`;
+            image.loading = 'lazy';
+            image.style.cssText = 'display:block;width:100%;max-height:260px;object-fit:contain;border-radius:6px;background:#fff;';
+            const name = document.createElement('p');
+            name.textContent = filename;
+            name.style.cssText = 'margin:8px 0;overflow-wrap:anywhere;font-size:0.875rem;font-weight:600;';
+            const download = document.createElement('a');
+            download.href = imageUrl;
+            download.download = filename;
+            download.textContent = 'Descargar imagen';
+            download.style.cssText = 'display:block;width:100%;padding:9px 12px;border-radius:8px;background:#047857;color:#fff;text-align:center;text-decoration:none;font-size:0.9375rem;font-weight:600;';
+            card.append(image, name, download);
+            results.appendChild(card);
+            clearButton.hidden = false;
+            progress.value = currentPage;
+          } finally {
+            pdfPage.cleanup();
+            canvas.width = 0;
+            canvas.height = 0;
+          }
         }
-        pdfStatus.textContent = `Listo: ${total} página(s) generadas.`;
+        setStatus(pdfStatus, `Listo: se generaron ${total} imágenes en este navegador. Descárgalas individualmente.`, 'success');
       } catch (err) {
-        pdfStatus.textContent = err.message || 'Error al convertir PDF.';
+        const message = currentPage > 0
+          ? `Se detuvo en la página ${currentPage}; las imágenes anteriores siguen disponibles.`
+          : 'No se pudo leer el PDF. Verifica que no esté dañado o protegido e inténtalo de nuevo.';
+        console.error('Error convirtiendo PDF localmente:', err);
+        setStatus(pdfStatus, message, 'error');
       } finally {
-        btnPdf.disabled = false;
+        if (pdf) {
+          await pdf.destroy().catch(error => console.warn('No se pudo liberar el documento PDF:', error));
+        } else if (loadingTask) {
+          await loadingTask.destroy().catch(error => console.warn('No se pudo cancelar la carga del PDF:', error));
+        }
+        setProcessing(false);
       }
     };
   }
   open() {
     const overlay = this.querySelector('#sg-converter-overlay');
-    if (overlay) overlay.style.display = 'flex';
+    if (overlay) {
+      this._previousFocus = document.activeElement;
+      overlay.style.display = 'flex';
+      this.querySelector('#sg-conv-close').focus();
+    }
   }
   close() {
     const overlay = this.querySelector('#sg-converter-overlay');
-    if (overlay) overlay.style.display = 'none';
+    if (overlay && overlay.style.display !== 'none') {
+      overlay.style.display = 'none';
+      if (this._previousFocus && typeof this._previousFocus.focus === 'function') this._previousFocus.focus();
+    }
   }
 }
 customElements.define('servigaco-converter-modal', ServigacoConverterModal);
