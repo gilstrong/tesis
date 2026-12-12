@@ -2973,7 +2973,7 @@ document.addEventListener('DOMContentLoaded', () => {
     uasd_psicologia: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'blanco', lomo: 'no', cd: 'si' },
     uasd_economia: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'negro', lomo: 'no', cd: 'si' },
     uasd_informatica: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'amarillo_medicina', lomo: 'no', cd: 'si' },
-    itla_general: { itla: true, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
+    itla_general: { itla: true, tamano: 'carta', papel: 'satinado', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
     utesa_salud: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'verde_botella', lomo: 'si', cd: 'si' },
     utesa_humanidades: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'rojo', lomo: 'si', cd: 'si' },
     utesa_ingenieria: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'negro', lomo: 'si', cd: 'si' },
