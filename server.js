@@ -152,9 +152,7 @@ async function cargarCatalogoPreciosIA() {
 
 const storage = multer.memoryStorage();
 
-const upload = multer({
-    storage: storage
-});
+const upload = multer({ storage });
 
 // ------------------------
 // MIDDLEWARES
@@ -229,129 +227,6 @@ app.post(
 );
 
 // ------------------------
-// CONVERTIDOR OFFICE -> PDF Y PDF -> IMAGENES
-// ------------------------
-
-app.post('/convertir-office-pdf', upload.single('archivo'), async (req, res) => {
-    if (!req.file) {
-        return res.status(400).json({ error: 'No se recibió ningún archivo.' });
-    }
-    const ext = path.extname(req.file.originalname || '').toLowerCase();
-    if (ext !== '.docx') {
-        return res.status(400).json({ error: 'En modo Node puro solo se soporta Word (.docx).' });
-    }
-
-    const safeBase = path.basename(req.file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_') || 'documento';
-    let page;
-    try {
-        const mammoth = require('mammoth');
-        const { value: bodyHtml } = await mammoth.convertToHtml({ buffer: req.file.buffer });
-
-        const fullHtml = `<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8" />
-<style>
-  @page { size: letter; margin: 2.54cm; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.45; color: #111; margin: 0; }
-  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
-  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
-  img { max-width: 100%; height: auto; }
-  h1, h2, h3 { color: #0f172a; margin-top: 14px; }
-</style>
-</head>
-<body>${bodyHtml}</body>
-</html>`;
-
-        const browser = await pdfController.initBrowser();
-        page = await browser.newPage();
-        await page.setContent(fullHtml, { waitUntil: 'domcontentloaded' });
-        const pdfBuffer = await page.pdf({
-            format: 'Letter',
-            printBackground: true,
-            margin: { top: '2.54cm', right: '2.54cm', bottom: '2.54cm', left: '2.54cm' }
-        });
-
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.pdf"`);
-        res.send(Buffer.from(pdfBuffer));
-    } catch (error) {
-        console.error('[Convertidor Word->PDF] Error:', error);
-        res.status(500).json({ error: 'No se pudo convertir el archivo .docx a PDF.' });
-    } finally {
-        if (page) await page.close().catch(() => {});
-    }
-});
-
-app.post('/convertir-pdf-imagenes', upload.single('pdf'), async (req, res) => {
-    if (!req.file) {
-        return res.status(400).json({ error: 'No se recibió ningún archivo PDF.' });
-    }
-    const format = req.body?.formato === 'jpeg' ? 'jpeg' : 'png';
-    const scale = Math.min(3, Math.max(1, Number(req.body?.escala) || 2));
-
-    let browser;
-    try {
-        const puppeteer = require('puppeteer');
-        browser = await puppeteer.launch({
-            headless: 'new',
-            executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
-        });
-        const page = await browser.newPage();
-        await page.setViewport({ width: 1200, height: 1600, deviceScaleFactor: scale });
-
-        const pdfBase64 = req.file.buffer.toString('base64');
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"><\/script></head><body style="margin:0;background:#fff;"><canvas id="c"></canvas><script>
-          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-          window.renderPdfPage = async (b64, pageNum) => {
-            const raw = atob(b64);
-            const arr = new Uint8Array(raw.length);
-            for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
-            const pdf = await pdfjsLib.getDocument({ data: arr }).promise;
-            if (pageNum === 1) window._totalPages = pdf.numPages;
-            const p = await pdf.getPage(pageNum);
-            const vp = p.getViewport({ scale: ${scale} });
-            const canvas = document.getElementById('c');
-            canvas.width = vp.width;
-            canvas.height = vp.height;
-            await p.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-            return { total: pdf.numPages, width: vp.width, height: vp.height };
-          };
-        <\/script></body></html>`;
-
-        await page.setContent(html, { waitUntil: 'networkidle0' });
-        const firstInfo = await page.evaluate((b64) => window.renderPdfPage(b64, 1), pdfBase64);
-        const total = Math.min(firstInfo.total, 30);
-        const pages = [];
-
-        for (let i = 1; i <= total; i++) {
-            if (i > 1) {
-                await page.evaluate((b64, num) => window.renderPdfPage(b64, num), pdfBase64, i);
-            }
-            const canvasEl = await page.$('#c');
-            const imgBuffer = await canvasEl.screenshot({
-                type: format,
-                ...(format === 'jpeg' ? { quality: 92 } : {})
-            });
-            const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
-            pages.push({
-                page: i,
-                filename: `pagina_${i}.${format === 'jpeg' ? 'jpg' : 'png'}`,
-                dataUrl: `data:${mime};base64,${imgBuffer.toString('base64')}`
-            });
-        }
-
-        res.json({ totalPages: firstInfo.total, renderedPages: pages.length, pages });
-    } catch (error) {
-        console.error('[Convertidor PDF->Img] Error:', error);
-        res.status(500).json({ error: 'No se pudo convertir el PDF a imágenes.' });
-    } finally {
-        if (browser) await browser.close().catch(() => {});
-    }
-});
-
-// ------------------------
 // CHAT IA
 // ------------------------
 
@@ -365,6 +240,70 @@ app.post('/chat-ia/refresh-prices', async (req, res) => {
     } catch (error) {
         console.error('[Chat IA] Error al refrescar precios:', error);
         res.status(500).json({ ok: false, error: 'No se pudo refrescar el catálogo de precios.' });
+    }
+});
+
+app.post('/convertir-office-pdf', upload.single('archivo'), async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ error: 'No se recibió ningún archivo.' });
+    }
+    const ext = path.extname(req.file.originalname || '').toLowerCase();
+    const safeBase = path.basename(req.file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_') || 'documento';
+
+    if (process.env.CONVERTAPI_SECRET) {
+        const format = ext.replace('.', '');
+        if (!['doc', 'docx', 'ppt', 'pptx', 'odt', 'odp'].includes(format)) {
+            return res.status(400).json({ error: 'Formato no soportado. Usa Word (.doc/.docx) o PowerPoint (.ppt/.pptx).' });
+        }
+        try {
+            const apiRes = await fetch(`https://v2.convertapi.com/convert/${format}/to/pdf?Secret=${encodeURIComponent(process.env.CONVERTAPI_SECRET)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    Parameters: [{
+                        Name: 'File',
+                        FileValue: { Name: `${safeBase}.${format}`, Data: req.file.buffer.toString('base64') }
+                    }]
+                })
+            });
+            const data = await apiRes.json();
+            if (!apiRes.ok || !data?.Files?.[0]?.FileData) {
+                throw new Error(data?.Message || `ConvertAPI HTTP ${apiRes.status}`);
+            }
+            res.setHeader('Content-Type', 'application/pdf');
+            res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.pdf"`);
+            return res.send(Buffer.from(data.Files[0].FileData, 'base64'));
+        } catch (error) {
+            console.error('[Convertidor ConvertAPI] Error:', error);
+            return res.status(500).json({ error: 'No se pudo convertir el archivo con ConvertAPI.' });
+        }
+    }
+
+    if (ext !== '.docx') {
+        return res.status(400).json({ error: 'En modo Node puro solo se soporta Word (.docx). Para .doc/.ppt/.pptx configura CONVERTAPI_SECRET.' });
+    }
+
+    let page;
+    try {
+        const mammoth = require('mammoth');
+        const { value: bodyHtml } = await mammoth.convertToHtml({ buffer: req.file.buffer });
+        const fullHtml = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8" /><style>@page { size: letter; margin: 2.54cm; } body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.45; color: #111; margin: 0; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; } img { max-width: 100%; height: auto; }</style></head><body>${bodyHtml}</body></html>`;
+        const browser = await pdfController.initBrowser();
+        page = await browser.newPage();
+        await page.setContent(fullHtml, { waitUntil: 'domcontentloaded' });
+        const pdfBuffer = await page.pdf({
+            format: 'Letter',
+            printBackground: true,
+            margin: { top: '2.54cm', right: '2.54cm', bottom: '2.54cm', left: '2.54cm' }
+        });
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.pdf"`);
+        res.send(Buffer.from(pdfBuffer));
+    } catch (error) {
+        console.error('[Convertidor Word->PDF] Error:', error);
+        res.status(500).json({ error: 'No se pudo convertir el archivo .docx a PDF.' });
+    } finally {
+        if (page) await page.close().catch(() => {});
     }
 });
 
@@ -531,6 +470,14 @@ ${mensaje}
 // ------------------------
 // ARCHIVOS ESTÁTICOS (Mover al final)
 // ------------------------
+
+app.get('/vendor/mammoth.browser.min.js', (req, res, next) => {
+    res.sendFile(
+        path.join(__dirname, 'node_modules', 'mammoth', 'mammoth.browser.min.js'),
+        { headers: { 'Cache-Control': 'public, max-age=86400' } },
+        next
+    );
+});
 
 app.use(express.static(
     path.join(__dirname, 'public'),
