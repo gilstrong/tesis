@@ -2969,6 +2969,10 @@ document.addEventListener('DOMContentLoaded', () => {
     uasd_ingenieria: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'no', cd: 'si' },
     uasd_arquitectura: { itla: false, tamano: 'legal', papel: 'bond', empastado: 'vinil', color: 'azul_marino', lomo: 'no', cd: 'si' },
     uasd_derecho: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'no', cd: 'si' },
+    uasd_educacion: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_cielo', lomo: 'no', cd: 'si' },
+    uasd_psicologia: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'blanco', lomo: 'no', cd: 'si' },
+    uasd_economia: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'negro', lomo: 'no', cd: 'si' },
+    uasd_informatica: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'amarillo_medicina', lomo: 'no', cd: 'si' },
     itla_general: { itla: true, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
     utesa_salud: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'verde_botella', lomo: 'si', cd: 'si' },
     utesa_humanidades: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'rojo', lomo: 'si', cd: 'si' },
@@ -2986,7 +2990,12 @@ document.addEventListener('DOMContentLoaded', () => {
     unphu_derecho: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'rojo', lomo: 'si', cd: 'si' },
     unphu_humanidades: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'morado', lomo: 'si', cd: 'si' },
     unphu_agropecuaria: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'verde_botella', lomo: 'si', cd: 'si' },
-    unapec_general: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'negro', lomo: 'si', cd: 'si' }
+    unapec_general: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'negro', lomo: 'si', cd: 'si' },
+    intec_general: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'rojo', lomo: 'si', cd: 'si' },
+    uapa_general: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
+    unicaribe_general: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'negro', lomo: 'si', cd: 'si' },
+    ufhec_general: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' },
+    ucateci_general: { itla: false, tamano: 'carta', papel: 'bond', empastado: 'tapa_dura', color: 'azul_marino', lomo: 'si', cd: 'si' }
   };
 
   const UNI_BADGES = {
@@ -2996,7 +3005,12 @@ document.addEventListener('DOMContentLoaded', () => {
     om: { text: 'O&M', bg: '#b91c1c', fg: '#ffffff', domain: 'udoym.edu.do' },
     unphu: { text: 'UNPHU', bg: '#166534', fg: '#ffffff', domain: 'unphu.edu.do' },
     pucmm: { text: 'PUCMM', bg: '#7f1d1d', fg: '#ffffff', domain: 'pucmm.edu.do' },
-    unapec: { text: 'APEC', bg: '#1f2937', fg: '#ffffff', domain: 'unapec.edu.do' }
+    unapec: { text: 'APEC', bg: '#1f2937', fg: '#ffffff', domain: 'unapec.edu.do' },
+    intec: { text: 'INTEC', bg: '#991b1b', fg: '#ffffff', domain: 'intec.edu.do' },
+    uapa: { text: 'UAPA', bg: '#1e3a8a', fg: '#ffffff', domain: 'uapa.edu.do' },
+    unicaribe: { text: 'UNICARIBE', bg: '#0f172a', fg: '#ffffff', domain: 'unicaribe.edu.do' },
+    ufhec: { text: 'UFHEC', bg: '#1e40af', fg: '#ffffff', domain: 'ufhec.edu.do' },
+    ucateci: { text: 'UCATECI', bg: '#1d4ed8', fg: '#ffffff', domain: 'ucateci.edu.do' }
   };
 
   const getUniBadge = (val) => {
