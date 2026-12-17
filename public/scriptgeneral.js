@@ -4868,8 +4868,19 @@ function calcularHojas() {
     { label: '1-3/4" (44 mm)', max: 400 },
     { label: '2" (50 mm)', max: 450 }
   ];
+  const medidaManual = document.getElementById('calcMatEspiralMedida')?.value || 'auto';
+  const getEspiralConMargen = (hojas) => {
+    if (medidaManual !== 'auto') {
+      return { label: medidaManual };
+    }
+    const idx = ESPIRALES.findIndex(e => hojas <= e.max);
+    if (idx === -1) return ESPIRALES[ESPIRALES.length - 1];
+    const nextIdx = Math.min(ESPIRALES.length - 1, idx + 1);
+    return ESPIRALES[nextIdx];
+  };
+
   const copiasMateriales = totalCopiasLibros;
-  const espiralElegido = ESPIRALES.find(e => hojasPorCopia <= e.max) || ESPIRALES[ESPIRALES.length - 1];
+  const espiralElegido = getEspiralConMargen(hojasPorCopia);
   const espiralesPaquetes = Math.ceil(copiasMateriales / espiralPaqSize);
   const sobranteEspiral = (espiralesPaquetes * espiralPaqSize) - copiasMateriales;
 
@@ -4878,32 +4889,62 @@ function calcularHojas() {
     const sobranteHojas = (remasNecesarias * hojasResma) - hojasTotales;
     html += `<div><strong>Papel:</strong> ${remasNecesarias} resma(s) de ${hojasResma} hojas (sobran ${sobranteHojas.toLocaleString()} hojas).</div>`;
   }
-  if (plasticoModo === 'mismo') {
-    const laminas = copiasMateriales * 2;
-    const fundas = Math.ceil(laminas / fundaSize);
-    html += `<div><strong>Plásticos:</strong> ${laminas} láminas → <strong>${fundas} funda(s)</strong> de ${fundaSize} (sobran ${(fundas * fundaSize) - laminas}).</div>`;
-  } else if (plasticoModo === 'distinto') {
-    const pColor = document.getElementById('calcMatColorPortada')?.value || 'Portada';
-    const cColor = document.getElementById('calcMatColorContra')?.value || 'Contraportada';
-    const fundasCada = Math.ceil(copiasMateriales / fundaSize);
-    const sobraCada = (fundasCada * fundaSize) - copiasMateriales;
-    html += `<div><strong>Portada (${pColor}):</strong> ${copiasMateriales} láminas → <strong>${fundasCada} funda(s)</strong> de ${fundaSize} (sobran ${sobraCada}).</div>`;
-    html += `<div><strong>Contraportada (${cColor}):</strong> ${copiasMateriales} láminas → <strong>${fundasCada} funda(s)</strong> de ${fundaSize} (sobran ${sobraCada}).</div>`;
-  }
+
+  const pColor = (document.getElementById('calcMatColorPortada')?.value || 'Portada').trim();
+  const cColor = (document.getElementById('calcMatColorContra')?.value || 'Contraportada').trim();
+
   if (calcHojasLibros.length > 0) {
     const gruposEspiral = {};
+    const plasticosPorColor = {};
+    let detalleLibrosHtml = '<div class="mt-2 pt-2 border-t border-blue-200 dark:border-blue-800 space-y-1"><strong>Detalle por libro:</strong>';
+
     calcHojasLibros.forEach((libro) => {
       const h = calcHojasLibro(libro.paginas);
-      const esp = ESPIRALES.find(e => h <= e.max) || ESPIRALES[ESPIRALES.length - 1];
+      const esp = getEspiralConMargen(h);
       gruposEspiral[esp.label] = (gruposEspiral[esp.label] || 0) + libro.copias;
+
+      let plastTxt = 'Sin plásticos';
+      if (plasticoModo === 'mismo') {
+        const cant = libro.copias * 2;
+        plasticosPorColor['Mismo color'] = (plasticosPorColor['Mismo color'] || 0) + cant;
+        plastTxt = `${cant} láminas (mismo color)`;
+      } else if (plasticoModo === 'distinto') {
+        plasticosPorColor[pColor] = (plasticosPorColor[pColor] || 0) + libro.copias;
+        plasticosPorColor[cColor] = (plasticosPorColor[cColor] || 0) + libro.copias;
+        plastTxt = `${libro.copias} ${pColor} + ${libro.copias} ${cColor}`;
+      }
+
+      detalleLibrosHtml += `<div class="pl-2">• <strong>${libro.nombre}</strong> (${libro.copias} cop., ${h} h/cop): Espiral <strong>${esp.label}</strong> | Plásticos: ${plastTxt}</div>`;
     });
+    detalleLibrosHtml += '</div>';
+
+    Object.entries(plasticosPorColor).forEach(([color, cant]) => {
+      const fundas = Math.ceil(cant / fundaSize);
+      const sobra = (fundas * fundaSize) - cant;
+      html += `<div><strong>Plástico ${color}:</strong> ${cant} láminas → <strong>${fundas} funda(s)</strong> de ${fundaSize} (sobran ${sobra}).</div>`;
+    });
+
     Object.entries(gruposEspiral).forEach(([medida, cant]) => {
       const paq = Math.ceil(cant / espiralPaqSize);
       const sobra = (paq * espiralPaqSize) - cant;
-      html += `<div><strong>Espiral ${medida}:</strong> ${cant} unidad(es) → <strong>${paq} paquete(s)</strong> de ${espiralPaqSize} (sobran ${sobra}).</div>`;
+      html += `<div><strong>Espiral ${medida} (con margen):</strong> ${cant} unidad(es) → <strong>${paq} paquete(s)</strong> de ${espiralPaqSize} (sobran ${sobra}).</div>`;
     });
-  } else if (paginas > 0) {
-    html += `<div><strong>Espiral recomendado (${espiralElegido.label}):</strong> ${copiasMateriales} unidad(es) → <strong>${espiralesPaquetes} paquete(s)</strong> de ${espiralPaqSize} (sobran ${sobranteEspiral}).</div>`;
+
+    html += detalleLibrosHtml;
+  } else {
+    if (plasticoModo === 'mismo') {
+      const laminas = copiasMateriales * 2;
+      const fundas = Math.ceil(laminas / fundaSize);
+      html += `<div><strong>Plásticos:</strong> ${laminas} láminas → <strong>${fundas} funda(s)</strong> de ${fundaSize} (sobran ${(fundas * fundaSize) - laminas}).</div>`;
+    } else if (plasticoModo === 'distinto') {
+      const fundasCada = Math.ceil(copiasMateriales / fundaSize);
+      const sobraCada = (fundasCada * fundaSize) - copiasMateriales;
+      html += `<div><strong>Plástico ${pColor}:</strong> ${copiasMateriales} láminas → <strong>${fundasCada} funda(s)</strong> de ${fundaSize} (sobran ${sobraCada}).</div>`;
+      html += `<div><strong>Plástico ${cColor}:</strong> ${copiasMateriales} láminas → <strong>${fundasCada} funda(s)</strong> de ${fundaSize} (sobran ${sobraCada}).</div>`;
+    }
+    if (paginas > 0) {
+      html += `<div><strong>Espiral recomendado ${espiralElegido.label} (con margen):</strong> ${copiasMateriales} unidad(es) → <strong>${espiralesPaquetes} paquete(s)</strong> de ${espiralPaqSize} (sobran ${sobranteEspiral}).</div>`;
+    }
   }
   detalleEl.innerHTML = html || '<div class="opacity-70">Ingresa páginas y copias para ver el desglose de materiales.</div>';
 }
