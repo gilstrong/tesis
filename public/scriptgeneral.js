@@ -4700,37 +4700,138 @@ function cerrarModalCalculoHojas() {
  * Lógica principal para calcular el consumo de papel
  * Se actualiza automáticamente al cambiar datos
  */
+let calcHojasLibros = [];
+
+function renderLibrosCalculoHojas() {
+  const listEl = document.getElementById('calcHojasLibrosList');
+  if (!listEl) return;
+  if (!calcHojasLibros.length) {
+    listEl.classList.add('hidden');
+    listEl.innerHTML = '';
+    return;
+  }
+  listEl.classList.remove('hidden');
+  listEl.innerHTML = calcHojasLibros.map((libro, idx) => `
+    <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-gray-50 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 text-xs">
+      <span class="truncate font-semibold text-gray-700 dark:text-gray-200 flex-1" title="${libro.nombre}">${libro.nombre} (${libro.paginas} págs)</span>
+      <label class="flex items-center gap-1 text-gray-500 dark:text-gray-300 shrink-0">
+        Copias:
+        <input type="number" min="1" value="${libro.copias}" onchange="actualizarCopiasLibroHojas(${idx}, this.value)" oninput="actualizarCopiasLibroHojas(${idx}, this.value)" class="w-16 px-2 py-1 rounded border border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-800 text-center font-bold">
+      </label>
+      <button type="button" onclick="eliminarLibroCalculoHojas(${idx})" title="Eliminar archivo" aria-label="Eliminar ${libro.nombre}" class="px-2 py-1 rounded bg-red-100 hover:bg-red-200 dark:bg-red-900/40 dark:hover:bg-red-900/70 text-red-600 dark:text-red-300 font-bold shrink-0">&times;</button>
+    </div>
+  `).join('');
+}
+
+function limpiarCalculoHojas() {
+  calcHojasLibros = [];
+  const paginasInput = document.getElementById('calcHojasPaginas');
+  const copiasInput = document.getElementById('calcHojasCopias');
+  const fileInput = document.getElementById('calcHojasPdfFiles');
+  const statusEl = document.getElementById('calcHojasPdfStatus');
+  if (paginasInput) paginasInput.value = '';
+  if (copiasInput) copiasInput.value = '1';
+  if (fileInput) fileInput.value = '';
+  if (statusEl) statusEl.textContent = '';
+  renderLibrosCalculoHojas();
+  calcularHojas();
+}
+
+function eliminarLibroCalculoHojas(idx) {
+  calcHojasLibros.splice(idx, 1);
+  const paginasInput = document.getElementById('calcHojasPaginas');
+  const statusEl = document.getElementById('calcHojasPdfStatus');
+  const totalPaginas = calcHojasLibros.reduce((sum, l) => sum + l.paginas, 0);
+  if (paginasInput) paginasInput.value = totalPaginas || '';
+  if (statusEl) {
+    statusEl.textContent = calcHojasLibros.length
+      ? `${calcHojasLibros.length} libro(s) cargados (${totalPaginas} págs base). Ajusta las copias por libro:`
+      : '';
+  }
+  renderLibrosCalculoHojas();
+  calcularHojas();
+}
+
+function actualizarCopiasLibroHojas(idx, valor) {
+  if (!calcHojasLibros[idx]) return;
+  calcHojasLibros[idx].copias = Math.max(1, parseInt(valor) || 1);
+  calcularHojas();
+}
+
+async function cargarPdfsEnCalculoHojas(fileList) {
+  const files = Array.from(fileList || []);
+  const statusEl = document.getElementById('calcHojasPdfStatus');
+  const paginasInput = document.getElementById('calcHojasPaginas');
+  if (!files.length || !paginasInput) return;
+
+  if (statusEl) statusEl.textContent = `Leyendo ${files.length} PDF(s)...`;
+  try {
+    if (!window.pdfjsLib) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('No se pudo cargar pdf.js'));
+        document.head.appendChild(s);
+      });
+    }
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const copiasDefault = Math.max(1, parseInt(document.getElementById('calcHojasCopias')?.value) || 1);
+    calcHojasLibros = [];
+    let totalPaginas = 0;
+    for (const file of files) {
+      const buffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+      calcHojasLibros.push({ nombre: file.name, paginas: pdf.numPages, copias: copiasDefault });
+      totalPaginas += pdf.numPages;
+    }
+
+    paginasInput.value = totalPaginas;
+    if (statusEl) statusEl.textContent = `${files.length} libro(s) cargados (${totalPaginas} págs base). Ajusta las copias por libro:`;
+    renderLibrosCalculoHojas();
+    calcularHojas();
+  } catch (err) {
+    if (statusEl) statusEl.textContent = 'No se pudieron leer los PDF(s).';
+    console.error('[CalculoHojas PDF]', err);
+  }
+}
+
 function calcularHojas() {
-  const tipo = document.getElementById('calcHojasTipo')?.value || 'una_cara';
+  const tipo = document.getElementById('calcHojasTipo')?.value || 'doble_cara';
   const paginas = parseInt(document.getElementById('calcHojasPaginas')?.value) || 0;
-  const copias = parseInt(document.getElementById('calcHojasCopias')?.value) || 1;
+  const copias = Math.max(1, parseInt(document.getElementById('calcHojasCopias')?.value) || 1);
+  const hojasResma = Math.max(1, parseInt(document.getElementById('calcMatHojasResma')?.value) || 500);
+  const desperdicioPct = Math.max(0, parseFloat(document.getElementById('calcMatDesperdicio')?.value) || 0);
 
   let hojasPorCopia = 0;
-  let hojasTotales = 0;
+  let hojasBase = 0;
+  let totalCopiasLibros = 0;
 
-  // Lógica principal según el tipo de impresión
-  if (tipo === 'una_cara') {
-    hojasPorCopia = paginas;
-    hojasTotales = hojasPorCopia * copias;
-  } else if (tipo === 'doble_cara') {
-    hojasPorCopia = Math.ceil(paginas / 2);
-    hojasTotales = hojasPorCopia * copias;
-  } else if (tipo === 'folleto') {
-    const paginasFinales = Math.ceil(paginas / 4) * 4;
-    hojasPorCopia = paginasFinales / 4;
-    hojasTotales = hojasPorCopia * copias;
+  const calcHojasLibro = (pags) => {
+    if (tipo === 'una_cara') return pags;
+    if (tipo === 'doble_cara') return Math.ceil(pags / 2);
+    return Math.ceil(pags / 4);
+  };
+
+  if (calcHojasLibros.length > 0) {
+    calcHojasLibros.forEach((libro) => {
+      const h = calcHojasLibro(libro.paginas);
+      hojasPorCopia += h;
+      hojasBase += h * libro.copias;
+      totalCopiasLibros += libro.copias;
+    });
+  } else {
+    hojasPorCopia = calcHojasLibro(paginas);
+    hojasBase = hojasPorCopia * copias;
+    totalCopiasLibros = copias;
   }
+  const hojasTotales = Math.ceil(hojasBase * (1 + desperdicioPct / 100));
+  const remasExactas = hojasTotales / hojasResma;
+  const remasNecesarias = Math.ceil(remasExactas);
+  const cajasExactas = hojasTotales / (hojasResma * 10);
+  const cajasNecesarias = Math.ceil(cajasExactas);
 
-  // Cálculos de remas y cajas
-  // Una resma = 500 hojas
-  const remasExactas = hojasTotales / 500;
-  const remasNecesarias = Math.ceil(hojasTotales / 500);
-
-  // Una caja = 10 remas = 5000 hojas
-  const cajasExactas = hojasTotales / 5000;
-  const cajasNecesarias = Math.ceil(hojasTotales / 5000);
-
-  // Mostrar resultados
   if (document.getElementById('resHojasCopia')) {
     document.getElementById('resHojasCopia').textContent = hojasPorCopia.toLocaleString();
     document.getElementById('resHojasTotales').textContent = hojasTotales.toLocaleString();
@@ -4739,6 +4840,72 @@ function calcularHojas() {
     document.getElementById('resCajasExactas').textContent = cajasExactas.toFixed(2);
     document.getElementById('resCajasNecesarias').textContent = cajasNecesarias.toLocaleString();
   }
+
+  // Plásticos y Espirales
+  const plasticoModo = document.getElementById('calcMatPlasticoModo')?.value || 'mismo';
+  const coloresWrap = document.getElementById('calcMatColoresWrap');
+  if (coloresWrap) coloresWrap.classList.toggle('hidden', plasticoModo !== 'distinto');
+
+  const fundaSize = parseInt(document.getElementById('calcMatPlasticoFunda')?.value) || 100;
+  const espiralPaqSize = parseInt(document.getElementById('calcMatEspiralPaquete')?.value) || 100;
+  const detalleEl = document.getElementById('resMaterialesDetalle');
+  if (!detalleEl) return;
+
+  const ESPIRALES = [
+    { label: '1/4" (6 mm)', max: 25 },
+    { label: '5/16" (8 mm)', max: 45 },
+    { label: '3/8" (10 mm)', max: 65 },
+    { label: '7/16" (11 mm)', max: 80 },
+    { label: '1/2" (12 mm)', max: 95 },
+    { label: '9/16" (14 mm)', max: 115 },
+    { label: '5/8" (16 mm)', max: 135 },
+    { label: '3/4" (19 mm)', max: 160 },
+    { label: '7/8" (22 mm)', max: 190 },
+    { label: '1" (25 mm)', max: 220 },
+    { label: '1-1/8" (28 mm)', max: 250 },
+    { label: '1-1/4" (32 mm)', max: 280 },
+    { label: '1-1/2" (38 mm)', max: 340 },
+    { label: '1-3/4" (44 mm)', max: 400 },
+    { label: '2" (50 mm)', max: 450 }
+  ];
+  const copiasMateriales = totalCopiasLibros;
+  const espiralElegido = ESPIRALES.find(e => hojasPorCopia <= e.max) || ESPIRALES[ESPIRALES.length - 1];
+  const espiralesPaquetes = Math.ceil(copiasMateriales / espiralPaqSize);
+  const sobranteEspiral = (espiralesPaquetes * espiralPaqSize) - copiasMateriales;
+
+  let html = '';
+  if (paginas > 0) {
+    const sobranteHojas = (remasNecesarias * hojasResma) - hojasTotales;
+    html += `<div><strong>Papel:</strong> ${remasNecesarias} resma(s) de ${hojasResma} hojas (sobran ${sobranteHojas.toLocaleString()} hojas).</div>`;
+  }
+  if (plasticoModo === 'mismo') {
+    const laminas = copiasMateriales * 2;
+    const fundas = Math.ceil(laminas / fundaSize);
+    html += `<div><strong>Plásticos:</strong> ${laminas} láminas → <strong>${fundas} funda(s)</strong> de ${fundaSize} (sobran ${(fundas * fundaSize) - laminas}).</div>`;
+  } else if (plasticoModo === 'distinto') {
+    const pColor = document.getElementById('calcMatColorPortada')?.value || 'Portada';
+    const cColor = document.getElementById('calcMatColorContra')?.value || 'Contraportada';
+    const fundasCada = Math.ceil(copiasMateriales / fundaSize);
+    const sobraCada = (fundasCada * fundaSize) - copiasMateriales;
+    html += `<div><strong>Portada (${pColor}):</strong> ${copiasMateriales} láminas → <strong>${fundasCada} funda(s)</strong> de ${fundaSize} (sobran ${sobraCada}).</div>`;
+    html += `<div><strong>Contraportada (${cColor}):</strong> ${copiasMateriales} láminas → <strong>${fundasCada} funda(s)</strong> de ${fundaSize} (sobran ${sobraCada}).</div>`;
+  }
+  if (calcHojasLibros.length > 0) {
+    const gruposEspiral = {};
+    calcHojasLibros.forEach((libro) => {
+      const h = calcHojasLibro(libro.paginas);
+      const esp = ESPIRALES.find(e => h <= e.max) || ESPIRALES[ESPIRALES.length - 1];
+      gruposEspiral[esp.label] = (gruposEspiral[esp.label] || 0) + libro.copias;
+    });
+    Object.entries(gruposEspiral).forEach(([medida, cant]) => {
+      const paq = Math.ceil(cant / espiralPaqSize);
+      const sobra = (paq * espiralPaqSize) - cant;
+      html += `<div><strong>Espiral ${medida}:</strong> ${cant} unidad(es) → <strong>${paq} paquete(s)</strong> de ${espiralPaqSize} (sobran ${sobra}).</div>`;
+    });
+  } else if (paginas > 0) {
+    html += `<div><strong>Espiral recomendado (${espiralElegido.label}):</strong> ${copiasMateriales} unidad(es) → <strong>${espiralesPaquetes} paquete(s)</strong> de ${espiralPaqSize} (sobran ${sobranteEspiral}).</div>`;
+  }
+  detalleEl.innerHTML = html || '<div class="opacity-70">Ingresa páginas y copias para ver el desglose de materiales.</div>';
 }
 
 
